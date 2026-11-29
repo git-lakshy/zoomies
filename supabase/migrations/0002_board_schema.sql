@@ -14,6 +14,10 @@ alter table public.travel_listings
   add constraint travel_listings_total_seats_check
   check (total_seats is null or total_seats between 1 and 12);
 
+update public.travel_listings
+set total_seats = seats_available
+where listing_type = 'OFFER' and total_seats is null;
+
 alter table public.travel_listings
   drop constraint offer_requires_seats;
 
@@ -30,13 +34,18 @@ alter table public.travel_listings
     )
   );
 
-update public.travel_listings
-set total_seats = seats_available
-where listing_type = 'OFFER' and total_seats is null;
-
 alter table public.profiles
   add column show_course boolean not null default true,
   add column show_year boolean not null default true;
+
+alter table public.profiles
+  add constraint profiles_profile_image_url check (
+    profile_image is null
+    or (
+      char_length(profile_image) between 12 and 500
+      and profile_image ~* '^https://[^[:space:]]+$'
+    )
+  );
 
 create table public.blocks (
   blocker_id uuid not null references public.profiles (id) on delete cascade,
@@ -45,6 +54,8 @@ create table public.blocks (
   primary key (blocker_id, blocked_id),
   constraint blocks_not_self check (blocker_id <> blocked_id)
 );
+
+create index blocks_blocked_idx on public.blocks (blocked_id);
 
 create table public.reports (
   id uuid primary key default gen_random_uuid(),
@@ -112,6 +123,8 @@ create table public.conversation_members (
   primary key (conversation_id, user_id)
 );
 
+create index conversation_members_user_idx on public.conversation_members (user_id);
+
 create table public.messages (
   id uuid primary key default gen_random_uuid(),
   conversation_id uuid not null references public.conversations (id) on delete cascade,
@@ -159,6 +172,36 @@ as $$
     where (blocker_id = a and blocked_id = b)
        or (blocker_id = b and blocked_id = a)
   );
+$$;
+
+create or replace function public.viewer_blocked(other uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select auth.uid() is not null
+    and public.users_blocked(auth.uid(), other);
+$$;
+
+create or replace function public.comment_parent_ok(p_parent uuid, p_listing uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select auth.uid() is not null
+    and (
+      p_parent is null
+      or exists (
+        select 1
+        from public.listing_comments c
+        where c.id = p_parent
+          and c.listing_id = p_listing
+      )
+    );
 $$;
 
 create or replace function public.guard_notification_update()
@@ -215,7 +258,7 @@ create policy "Verified students can browse college listings"
       or (
         college_id = public.current_college_id()
         and status <> 'CANCELLED'
-        and not public.users_blocked(auth.uid(), creator_id)
+        and not public.viewer_blocked( creator_id)
       )
     )
   );
@@ -224,6 +267,7 @@ drop policy if exists "Verified students can create listings" on public.travel_l
 drop policy if exists "Creators can update their own listings" on public.travel_listings;
 
 drop policy if exists "Verified students can request an open listing" on public.join_requests;
+drop policy if exists "Requesters can cancel their pending request" on public.join_requests;
 
 create policy "Students manage their blocks"
   on public.blocks for select
@@ -305,7 +349,7 @@ create policy "Verified students mark interest"
         and l.creator_id <> auth.uid()
         and l.college_id = public.current_college_id()
         and l.status <> 'CANCELLED'
-        and not public.users_blocked(auth.uid(), l.creator_id)
+        and not public.viewer_blocked( l.creator_id)
     )
   );
 
@@ -319,7 +363,7 @@ create policy "Verified students read comments"
   to authenticated
   using (
     public.is_verified_student()
-    and not public.users_blocked(auth.uid(), author_id)
+    and not public.viewer_blocked( author_id)
     and exists (
       select 1
       from public.travel_listings l
@@ -340,17 +384,9 @@ create policy "Verified students write comments"
       where l.id = listing_id
         and l.college_id = public.current_college_id()
         and l.status <> 'CANCELLED'
-        and not public.users_blocked(auth.uid(), l.creator_id)
+        and not public.viewer_blocked( l.creator_id)
     )
-    and (
-      parent_id is null
-      or exists (
-        select 1
-        from public.listing_comments parent
-        where parent.id = parent_id
-          and parent.listing_id = listing_id
-      )
-    )
+    and public.comment_parent_ok(parent_id, listing_id)
   );
 
 create policy "Authors delete their comments"
@@ -386,7 +422,7 @@ as $$
       from public.conversation_members other
       where other.conversation_id = p_conversation
         and other.user_id <> auth.uid()
-        and public.users_blocked(auth.uid(), other.user_id)
+        and public.viewer_blocked(other.user_id)
     );
 $$;
 
@@ -405,6 +441,12 @@ create policy "Members update their read marker"
   to authenticated
   using (user_id = auth.uid())
   with check (user_id = auth.uid());
+
+revoke update on public.conversation_members from anon, authenticated;
+grant update (last_read_at) on public.conversation_members to authenticated;
+
+revoke update on public.notifications from anon, authenticated;
+grant update (read_at) on public.notifications to authenticated;
 
 create policy "Members read messages"
   on public.messages for select
@@ -451,7 +493,7 @@ where
     public.is_verified_student()
     and p.college_id is not null
     and p.college_id = public.current_college_id()
-    and not public.users_blocked(auth.uid(), p.id)
+    and not public.viewer_blocked( p.id)
   );
 
 create view public.blocked_names as
@@ -462,6 +504,11 @@ where b.blocker_id = auth.uid();
 
 grant select on public.student_cards to authenticated;
 grant select on public.blocked_names to authenticated;
+revoke all on function public.viewer_blocked(uuid) from public, anon, authenticated;
+grant execute on function public.viewer_blocked(uuid) to authenticated;
+revoke all on function public.comment_parent_ok(uuid, uuid) from public, anon, authenticated;
+grant execute on function public.comment_parent_ok(uuid, uuid) to authenticated;
+revoke all on function public.users_blocked(uuid, uuid) from public, anon, authenticated;
 grant execute on function public.is_conversation_member(uuid) to authenticated;
 grant execute on function public.can_send_message(uuid) to authenticated;
 

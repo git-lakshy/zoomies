@@ -175,7 +175,9 @@ create or replace function public.listing_payload(
   rec public.travel_listings,
   p_score int,
   p_reasons text[],
-  p_kind text
+  p_kind text,
+  p_interest int default null,
+  p_comments int default null
 )
 returns jsonb
 language plpgsql
@@ -189,8 +191,16 @@ declare
   comments int;
 begin
   select * into creator from public.profiles where id = rec.creator_id;
-  select count(*)::int into interest from public.listing_interest where listing_id = rec.id;
-  select count(*)::int into comments from public.listing_comments where listing_id = rec.id;
+  if p_interest is null then
+    select count(*)::int into interest from public.listing_interest where listing_id = rec.id;
+  else
+    interest := p_interest;
+  end if;
+  if p_comments is null then
+    select count(*)::int into comments from public.listing_comments where listing_id = rec.id;
+  else
+    comments := p_comments;
+  end if;
 
   return jsonb_build_object(
     'id', rec.id,
@@ -370,7 +380,7 @@ set search_path = public
 as $$
 begin
   if auth.uid() is null or not public.is_verified_student() then
-    raise exception 'Verified students only';
+    raise exception 'Verified students only' using hint = 'user';
   end if;
   return auth.uid();
 end;
@@ -389,19 +399,19 @@ as $$
 begin
   if char_length(trim(coalesce(p_origin, ''))) < 2
     or char_length(trim(coalesce(p_destination, ''))) < 2 then
-    raise exception 'Add a pickup and a destination';
+    raise exception 'Add a pickup and a destination' using hint = 'user';
   end if;
   if lower(trim(p_origin)) = lower(trim(p_destination)) then
-    raise exception 'Pickup and destination have to differ';
+    raise exception 'Pickup and destination have to differ' using hint = 'user';
   end if;
   if p_flex is null or p_flex < 0 or p_flex > 180 then
-    raise exception 'Flexibility has to be between 0 and 180 minutes';
+    raise exception 'Flexibility has to be between 0 and 180 minutes' using hint = 'user';
   end if;
   if (p_date + p_time) < now() - interval '15 minutes' then
-    raise exception 'That departure has already passed';
+    raise exception 'That departure has already passed' using hint = 'user';
   end if;
   if p_date > current_date + 120 then
-    raise exception 'Pick a date in the next four months';
+    raise exception 'Pick a date in the next four months' using hint = 'user';
   end if;
 end;
 $$;
@@ -414,7 +424,8 @@ create or replace function public.search_listings(
   p_time_window text,
   p_travellers int,
   p_transport text,
-  p_max_budget numeric
+  p_max_budget numeric,
+  p_limit int default 40
 )
 returns setof jsonb
 language plpgsql
@@ -423,41 +434,38 @@ set search_path = public
 as $$
 declare
   v_uid uuid;
-  rec public.travel_listings%rowtype;
-  bits jsonb;
-  bucket jsonb := '[]'::jsonb;
 begin
   v_uid := public.require_verified();
 
-  for rec in
-    select *
-    from public.travel_listings l
-    where l.college_id = public.current_college_id()
-      and l.status = 'OPEN'
-      and l.creator_id <> v_uid
-      and not public.users_blocked(v_uid, l.creator_id)
-      and (l.departure_date + l.departure_time) >= now() - interval '2 hours'
-  loop
-    bits := public.match_listing(
-      p_origin, p_destination, p_date, p_flex_days, p_time_window,
-      greatest(coalesce(p_travellers, 1), 1), p_transport, p_max_budget, rec
-    );
-    if coalesce((bits->>'ok')::boolean, false) then
-      bucket := bucket || jsonb_build_array(
-        public.listing_payload(
-          rec,
-          (bits->>'score')::int,
-          array(select jsonb_array_elements_text(bits->'reasons')),
-          bits->>'kind'
-        )
-      );
-    end if;
-  end loop;
-
   return query
-  select value
-  from jsonb_array_elements(bucket) value
-  order by (value->>'score')::int desc, value->>'departureDate', value->>'departureTime', value->>'id';
+  select public.listing_payload(
+    l,
+    (matched.bits->>'score')::int,
+    array(select jsonb_array_elements_text(matched.bits->'reasons')),
+    matched.bits->>'kind'
+  )
+  from public.travel_listings l
+  cross join lateral (
+    select public.match_listing(
+      p_origin,
+      p_destination,
+      p_date,
+      p_flex_days,
+      p_time_window,
+      greatest(coalesce(p_travellers, 1), 1),
+      p_transport,
+      p_max_budget,
+      l
+    ) as bits
+  ) matched
+  where l.college_id = public.current_college_id()
+    and l.status = 'OPEN'
+    and l.creator_id <> v_uid
+    and not public.users_blocked(v_uid, l.creator_id)
+    and (l.departure_date + l.departure_time) >= now() - interval '2 hours'
+    and coalesce((matched.bits->>'ok')::boolean, false)
+  order by (matched.bits->>'score')::int desc, l.departure_date, l.departure_time, l.id
+  limit least(greatest(coalesce(p_limit, 40), 1), 50);
 end;
 $$;
 
@@ -481,10 +489,10 @@ begin
 
   select * into source from public.travel_listings where id = p_listing_id;
   if not found or source.college_id is distinct from public.current_college_id() then
-    raise exception 'Listing not available';
+    raise exception 'Listing not available' using hint = 'user';
   end if;
   if public.users_blocked(v_uid, source.creator_id) then
-    raise exception 'Listing not available';
+    raise exception 'Listing not available' using hint = 'user';
   end if;
 
   travellers := case when source.listing_type = 'LOOKING' then source.traveller_count else 1 end;
@@ -555,7 +563,10 @@ $$;
 create or replace function public.browse_listings(
   p_sort text,
   p_type text,
-  p_query text
+  p_query text,
+  p_limit int default 20,
+  p_before timestamptz default null,
+  p_offset int default 0
 )
 returns setof jsonb
 language plpgsql
@@ -564,41 +575,47 @@ set search_path = public
 as $$
 declare
   v_uid uuid;
-  rec public.travel_listings%rowtype;
-  bucket jsonb := '[]'::jsonb;
   needle text := trim(coalesce(p_query, ''));
+  sort_key text := coalesce(p_sort, 'HOT');
 begin
   v_uid := public.require_verified();
 
-  for rec in
-    select *
-    from public.travel_listings l
-    where l.college_id = public.current_college_id()
-      and l.status = 'OPEN'
-      and l.creator_id <> v_uid
-      and not public.users_blocked(v_uid, l.creator_id)
-      and (l.departure_date + l.departure_time) >= now() - interval '2 hours'
-      and (coalesce(p_type, 'ALL') = 'ALL' or l.listing_type::text = p_type)
-      and (
-        needle = ''
-        or public.place_match(needle, l.origin_label) <> 'none'
-        or public.place_match(needle, l.destination_label) <> 'none'
-      )
-  loop
-    bucket := bucket || jsonb_build_array(
-      public.listing_payload(rec, 0, array[]::text[], public.kind_of(rec))
-    );
-  end loop;
-
   return query
-  select value
-  from jsonb_array_elements(bucket) value
+  select public.listing_payload(l, 0, array[]::text[], public.kind_of(l), ic.n, cc.n)
+  from public.travel_listings l
+  left join lateral (
+    select count(*)::int as n
+    from public.listing_interest i
+    where i.listing_id = l.id
+  ) ic on true
+  left join lateral (
+    select count(*)::int as n
+    from public.listing_comments c
+    where c.listing_id = l.id
+  ) cc on true
+  where l.college_id = public.current_college_id()
+    and l.status = 'OPEN'
+    and l.creator_id <> v_uid
+    and not public.users_blocked(v_uid, l.creator_id)
+    and (l.departure_date + l.departure_time) >= now() - interval '2 hours'
+    and (coalesce(p_type, 'ALL') = 'ALL' or l.listing_type::text = p_type)
+    and (
+      needle = ''
+      or public.place_match(needle, l.origin_label) <> 'none'
+      or public.place_match(needle, l.destination_label) <> 'none'
+    )
+    and (
+      p_before is null
+      or (sort_key = 'LEAVING' and (l.departure_date + l.departure_time) > p_before)
+      or (sort_key <> 'LEAVING' and l.created_at < p_before)
+    )
   order by
-    case when coalesce(p_sort, 'HOT') = 'NEW' then value->>'createdAt' end desc,
-    case when coalesce(p_sort, 'HOT') = 'LEAVING' then value->>'departureDate' end asc,
-    case when coalesce(p_sort, 'HOT') = 'LEAVING' then value->>'departureTime' end asc,
-    case when coalesce(p_sort, 'HOT') = 'HOT' then (value->>'hot')::numeric end desc,
-    value->>'createdAt' desc;
+    case when sort_key = 'NEW' then l.created_at end desc nulls last,
+    case when sort_key = 'LEAVING' then (l.departure_date + l.departure_time) end asc nulls last,
+    case when sort_key not in ('NEW', 'LEAVING') then public.hot_score(ic.n, cc.n, l.created_at) end desc nulls last,
+    l.created_at desc
+  offset least(greatest(coalesce(p_offset, 0), 0), 500)
+  limit least(greatest(coalesce(p_limit, 20), 1), 50);
 end;
 $$;
 
@@ -623,7 +640,7 @@ begin
   if rec.college_id is distinct from public.current_college_id()
     or (rec.creator_id <> v_uid and rec.status = 'CANCELLED')
     or (rec.creator_id <> v_uid and public.users_blocked(v_uid, rec.creator_id)) then
-    raise exception 'Listing not available';
+    raise exception 'Listing not available' using hint = 'user';
   end if;
 
   select coalesce(jsonb_agg(row_to_json(c) order by c."createdAt"), '[]'::jsonb)
@@ -728,13 +745,13 @@ begin
   perform public.assert_trip(p_origin, p_destination, p_date, p_time, p_flexibility);
 
   if p_transport = 'EITHER' then
-    raise exception 'An offer needs a personal vehicle or a shared cab';
+    raise exception 'An offer needs a personal vehicle or a shared cab' using hint = 'user';
   end if;
   if p_seats is null or p_seats < 1 or p_seats > 6 then
-    raise exception 'Seats have to be between 1 and 6';
+    raise exception 'Seats have to be between 1 and 6' using hint = 'user';
   end if;
   if p_contribution is not null and (p_contribution < 0 or p_contribution > 20000) then
-    raise exception 'Contribution looks off';
+    raise exception 'Contribution looks off' using hint = 'user';
   end if;
 
   insert into public.travel_listings (
@@ -780,10 +797,10 @@ begin
   perform public.assert_trip(p_origin, p_destination, p_date, p_time, p_flexibility);
 
   if p_travellers is null or p_travellers < 1 or p_travellers > 6 then
-    raise exception 'Travellers have to be between 1 and 6';
+    raise exception 'Travellers have to be between 1 and 6' using hint = 'user';
   end if;
   if p_budget is not null and (p_budget < 0 or p_budget > 20000) then
-    raise exception 'Budget looks off';
+    raise exception 'Budget looks off' using hint = 'user';
   end if;
 
   insert into public.travel_listings (
@@ -833,10 +850,10 @@ begin
   v_uid := public.require_verified();
   select * into rec from public.travel_listings where id = p_id for update;
   if not found or rec.creator_id <> v_uid then
-    raise exception 'Only the host can edit this';
+    raise exception 'Only the host can edit this' using hint = 'user';
   end if;
   if rec.status in ('CANCELLED', 'COMPLETED') then
-    raise exception 'This ride can no longer be edited';
+    raise exception 'This ride can no longer be edited' using hint = 'user';
   end if;
 
   perform public.assert_trip(p_origin, p_destination, p_date, p_time, p_flexibility);
@@ -849,26 +866,26 @@ begin
       select 1 from public.ride_members
       where listing_id = rec.id and membership_status = 'ACTIVE'
     ) then
-      raise exception 'Transport stays put once someone has asked to join';
+      raise exception 'Transport stays put once someone has asked to join' using hint = 'user';
     end if;
   end if;
 
   if rec.listing_type = 'OFFER' then
     if p_transport = 'EITHER' then
-      raise exception 'An offer needs a personal vehicle or a shared cab';
+      raise exception 'An offer needs a personal vehicle or a shared cab' using hint = 'user';
     end if;
     if p_seats is null or p_seats < 1 or p_seats > 6 then
-      raise exception 'Seats have to be between 1 and 6';
+      raise exception 'Seats have to be between 1 and 6' using hint = 'user';
     end if;
     select coalesce(sum(seats_reserved), 0) into reserved
     from public.ride_members
     where listing_id = rec.id and membership_status = 'ACTIVE';
     if p_seats < reserved then
-      raise exception 'That leaves fewer seats than people already in the ride';
+      raise exception 'That leaves fewer seats than people already in the ride' using hint = 'user';
     end if;
   else
     if p_travellers is null or p_travellers < 1 or p_travellers > 6 then
-      raise exception 'Travellers have to be between 1 and 6';
+      raise exception 'Travellers have to be between 1 and 6' using hint = 'user';
     end if;
   end if;
 
@@ -934,23 +951,23 @@ begin
   v_uid := public.require_verified();
   select * into rec from public.travel_listings where id = p_listing_id for update;
   if not found or rec.listing_type <> 'OFFER' or rec.status <> 'OPEN' then
-    raise exception 'This ride is not open';
+    raise exception 'This ride is not open' using hint = 'user';
   end if;
   if rec.creator_id = v_uid then
-    raise exception 'You cannot request your own ride';
+    raise exception 'You cannot request your own ride' using hint = 'user';
   end if;
   if rec.college_id is distinct from public.current_college_id()
     or public.users_blocked(v_uid, rec.creator_id) then
-    raise exception 'Listing not available';
+    raise exception 'Listing not available' using hint = 'user';
   end if;
   if p_passenger_count is null or p_passenger_count < 1 or p_passenger_count > 6 then
-    raise exception 'Pick how many seats you need';
+    raise exception 'Pick how many seats you need' using hint = 'user';
   end if;
   if rec.seats_available < p_passenger_count then
-    raise exception 'Not enough seats left';
+    raise exception 'Not enough seats left' using hint = 'user';
   end if;
   if (rec.departure_date + rec.departure_time) < now() - interval '15 minutes' then
-    raise exception 'That departure has already passed';
+    raise exception 'That departure has already passed' using hint = 'user';
   end if;
 
   begin
@@ -964,7 +981,7 @@ begin
     returning id into v_id;
   exception
     when unique_violation then
-      raise exception 'You already have a request on this ride';
+      raise exception 'You already have a request on this ride' using hint = 'user';
   end;
 
   select split_part(full_name, ' ', 1) into host_name from public.profiles where id = v_uid;
@@ -990,22 +1007,31 @@ set search_path = public
 as $$
 declare
   v_uid uuid;
+  v_listing uuid;
   req public.join_requests%rowtype;
   rec public.travel_listings%rowtype;
 begin
   v_uid := public.require_verified();
 
-  select * into req from public.join_requests where id = p_request_id for update;
-  if not found then
-    raise exception 'Request not found';
-  end if;
-  if req.status <> 'PENDING' then
-    raise exception 'This request is no longer pending';
+  select listing_id into v_listing from public.join_requests where id = p_request_id;
+  if v_listing is null then
+    raise exception 'Request not found' using hint = 'user';
   end if;
 
-  select * into rec from public.travel_listings where id = req.listing_id for update;
+  select * into rec from public.travel_listings where id = v_listing for update;
+  if not found then
+    raise exception 'Listing not available' using hint = 'user';
+  end if;
+
+  select * into req from public.join_requests where id = p_request_id for update;
+  if not found then
+    raise exception 'Request not found' using hint = 'user';
+  end if;
+  if req.status <> 'PENDING' then
+    raise exception 'This request is no longer pending' using hint = 'user';
+  end if;
   if rec.creator_id <> v_uid then
-    raise exception 'Only the host can respond';
+    raise exception 'Only the host can respond' using hint = 'user';
   end if;
 
   if not p_approve then
@@ -1019,13 +1045,13 @@ begin
   end if;
 
   if rec.status <> 'OPEN' or rec.listing_type <> 'OFFER' then
-    raise exception 'This ride is not open';
+    raise exception 'This ride is not open' using hint = 'user';
   end if;
   if public.users_blocked(v_uid, req.requester_id) then
-    raise exception 'This student is blocked';
+    raise exception 'This student is blocked' using hint = 'user';
   end if;
   if rec.seats_available < req.passenger_count then
-    raise exception 'Not enough seats left';
+    raise exception 'Not enough seats left' using hint = 'user';
   end if;
 
   insert into public.ride_members (listing_id, user_id, seats_reserved, membership_status)
@@ -1061,7 +1087,7 @@ begin
   v_uid := public.require_verified();
   select * into req from public.join_requests where id = p_request_id for update;
   if not found or req.requester_id <> v_uid or req.status <> 'PENDING' then
-    raise exception 'That request cannot be cancelled';
+    raise exception 'That request cannot be cancelled' using hint = 'user';
   end if;
 
   update public.join_requests set status = 'CANCELLED' where id = req.id;
@@ -1087,10 +1113,10 @@ begin
   v_uid := public.require_verified();
   select * into rec from public.travel_listings where id = p_listing_id for update;
   if not found then
-    raise exception 'Listing not available';
+    raise exception 'Listing not available' using hint = 'user';
   end if;
   if rec.status in ('CANCELLED', 'COMPLETED') then
-    raise exception 'This ride is already over';
+    raise exception 'This ride is already over' using hint = 'user';
   end if;
 
   select * into member
@@ -1099,12 +1125,19 @@ begin
   for update;
 
   if not found then
-    raise exception 'You are not in this ride';
+    raise exception 'You are not in this ride' using hint = 'user';
   end if;
 
   update public.ride_members
   set membership_status = 'LEFT'
   where id = member.id;
+
+  delete from public.conversation_members cm
+  using public.conversations c
+  where c.id = cm.conversation_id
+    and c.listing_id = rec.id
+    and c.kind = 'RIDE'
+    and cm.user_id = v_uid;
 
   update public.join_requests
   set status = 'CANCELLED'
@@ -1139,7 +1172,7 @@ begin
   v_uid := public.require_verified();
   select * into rec from public.travel_listings where id = p_listing_id for update;
   if not found or rec.creator_id <> v_uid then
-    raise exception 'Only the host can change this ride';
+    raise exception 'Only the host can change this ride' using hint = 'user';
   end if;
 
   allowed := case rec.status
@@ -1151,7 +1184,7 @@ begin
   end;
 
   if not allowed or p_status = rec.status then
-    raise exception 'That status change is not allowed';
+    raise exception 'That status change is not allowed' using hint = 'user';
   end if;
 
   if p_status = 'CANCELLED' then
@@ -1176,6 +1209,13 @@ begin
     update public.ride_members
     set membership_status = 'REMOVED'
     where listing_id = rec.id and membership_status = 'ACTIVE';
+
+    delete from public.conversation_members cm
+    using public.conversations c
+    where c.id = cm.conversation_id
+      and c.listing_id = rec.id
+      and c.kind = 'RIDE'
+      and cm.user_id <> rec.creator_id;
 
     update public.travel_listings set status = 'CANCELLED' where id = rec.id;
     perform public.recompute_seats(rec.id);
@@ -1215,14 +1255,14 @@ begin
   v_uid := public.require_verified();
   select * into rec from public.travel_listings where id = p_listing_id;
   if not found or rec.listing_type <> 'LOOKING' or rec.status not in ('OPEN', 'FULL') then
-    raise exception 'There is no open request to coordinate on';
+    raise exception 'There is no open request to coordinate on' using hint = 'user';
   end if;
   if rec.creator_id = v_uid then
-    raise exception 'That is your own request';
+    raise exception 'That is your own request' using hint = 'user';
   end if;
   if rec.college_id is distinct from public.current_college_id()
     or public.users_blocked(v_uid, rec.creator_id) then
-    raise exception 'Listing not available';
+    raise exception 'Listing not available' using hint = 'user';
   end if;
 
   insert into public.conversations (listing_id, kind, created_by)
@@ -1372,7 +1412,8 @@ declare
     'leave_ride',
     'set_listing_status',
     'express_interest',
-    'inbox'
+    'inbox',
+    'unread_counts'
   ];
 begin
   for sig in
@@ -1413,4 +1454,36 @@ begin
   end loop;
 end $$;
 
-grant execute on function public.users_blocked(uuid, uuid) to authenticated;
+create or replace function public.unread_counts()
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid;
+  v_messages int;
+  v_notes int;
+begin
+  v_uid := public.require_verified();
+
+  select count(*)::int into v_messages
+  from public.messages m
+  join public.conversation_members mine
+    on mine.conversation_id = m.conversation_id
+   and mine.user_id = v_uid
+  where m.sender_id <> v_uid
+    and m.created_at > coalesce(mine.last_read_at, '-infinity'::timestamptz);
+
+  select count(*)::int into v_notes
+  from public.notifications n
+  where n.user_id = v_uid
+    and n.read_at is null;
+
+  return jsonb_build_object('messages', v_messages, 'notes', v_notes);
+end;
+$$;
+
+revoke all on function public.unread_counts() from public, anon, authenticated;
+grant execute on function public.unread_counts() to authenticated;
