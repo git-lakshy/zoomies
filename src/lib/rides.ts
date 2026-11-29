@@ -386,14 +386,28 @@ export function subscribeNotifications(userId: string, onChange: () => void): ()
   };
 }
 
+export async function loadConversationMembers(conversationId: string): Promise<string[]> {
+  const { data, error } = await db()
+    .from('conversation_members')
+    .select('user_id')
+    .eq('conversation_id', conversationId);
+  if (error) throwDb(error);
+  return ((data ?? []) as { user_id: string }[]).map((row) => String(row.user_id));
+}
+
 export function subscribeTable(
   table: 'messages' | 'notifications',
   onChange: () => void,
+  filter?: string,
 ): () => void {
   const client = db();
   const channel: RealtimeChannel = client
     .channel(`zoomies-${table}-${Date.now()}`)
-    .on('postgres_changes', { event: 'INSERT', schema: 'public', table }, () => onChange())
+    .on(
+      'postgres_changes',
+      { event: 'INSERT', schema: 'public', table, ...(filter ? { filter } : {}) },
+      () => onChange(),
+    )
     .subscribe();
 
   return () => {

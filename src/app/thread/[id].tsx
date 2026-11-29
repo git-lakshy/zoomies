@@ -5,10 +5,12 @@ import { StyleSheet, View } from 'react-native';
 import { useAuth } from '@/components/auth/auth-provider';
 import { Screen } from '@/components/layout/screen';
 import { Button, ErrorState, Input, LoadingState, ScreenHeader, Text } from '@/components/ui';
-import { colors, spacing } from '@/constants/theme';
+import { colors, radius, spacing } from '@/constants/theme';
 import { timeAgo } from '@/lib/format';
 import {
+  loadConversationMembers,
   loadMessages,
+  loadStudents,
   markConversationRead,
   sendMessage,
   subscribeTable,
@@ -24,12 +26,23 @@ export default function ThreadScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
+  const [group, setGroup] = useState(false);
+  const [names, setNames] = useState<Record<string, string>>({});
 
   const load = useCallback(async () => {
     if (!conversationId || !profile) return;
     setError(null);
     try {
-      setMessages(await loadMessages(conversationId));
+      const [thread, members] = await Promise.all([
+        loadMessages(conversationId),
+        loadConversationMembers(conversationId),
+      ]);
+      setMessages(thread);
+      setGroup(members.length > 2);
+      if (members.length > 2) {
+        const students = await loadStudents(members);
+        setNames(Object.fromEntries(students.map((person) => [person.id, person.fullName])));
+      }
       await markConversationRead(conversationId, profile.id);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Could not load this chat');
@@ -47,7 +60,7 @@ export default function ThreadScreen() {
     if (!conversationId) return;
     return subscribeTable('messages', () => {
       load();
-    });
+    }, `conversation_id=eq.${conversationId}`);
   }, [conversationId, load]);
 
   const send = async () => {
@@ -89,6 +102,11 @@ export default function ThreadScreen() {
           const mine = message.senderId === profile?.id;
           return (
             <View key={message.id} style={[styles.bubble, mine ? styles.mine : styles.theirs]}>
+              {group ? (
+                <Text variant="caption" color={mine ? 'inverse' : 'muted'}>
+                  {mine ? 'You' : names[message.senderId] ?? 'Student'}
+                </Text>
+              ) : null}
               <Text variant="bodySm" color={mine ? 'inverse' : 'primary'}>
                 {message.body}
               </Text>
@@ -111,9 +129,9 @@ const styles = StyleSheet.create({
   },
   bubble: {
     maxWidth: '85%',
-    gap: 2,
+    gap: spacing[1],
     padding: spacing[3],
-    borderRadius: 8,
+    borderRadius: radius.md,
   },
   mine: {
     alignSelf: 'flex-end',
