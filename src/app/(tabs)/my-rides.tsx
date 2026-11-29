@@ -7,7 +7,7 @@ import { Screen } from '@/components/layout/screen';
 import { RideRow } from '@/components/listing/ride-row';
 import { Button, Chip, EmptyState, ErrorState, SkeletonRows, Text } from '@/components/ui';
 import { colors, radius, spacing } from '@/constants/theme';
-import { departureHasPassed, formatMoney } from '@/lib/format';
+import { departureHasPassed, formatClock, formatJourneyDate, formatMoney } from '@/lib/format';
 import { loadListingsByIds, loadMyMemberships, loadOwnedListings, loadStudents } from '@/lib/rides';
 import type { StudentProfile, TravelListing } from '@/types/domain';
 
@@ -81,7 +81,7 @@ export default function MyRidesScreen() {
   const pick = (rows: TravelListing[]) =>
     rows
       .filter((listing) => (when === 'past' ? isPast(listing) : !isPast(listing)))
-      .sort(byDeparture);
+      .sort((a, b) => (when === 'past' ? byDeparture(b, a) : byDeparture(a, b)));
   const hosting = pick(owned.filter((listing) => listing.listingType === 'OFFER'));
   const riding = pick(joined.filter((listing) => listing.listingType === 'OFFER'));
   const looking = pick(owned.filter((listing) => listing.listingType === 'LOOKING'));
@@ -124,9 +124,22 @@ export default function MyRidesScreen() {
                 <Text variant="route" color="secondary">
                   {hero.destination}
                 </Text>
+                <Text variant="meta">
+                  {formatJourneyDate(hero.departureDate)} · {formatClock(hero.departureTime)}
+                </Text>
                 <View style={styles.heroMeta}>
                   <Text variant="caption" color="secondary">
-                    {hero.status}
+                    {hero.status === 'OPEN'
+                      ? 'Open'
+                      : hero.status === 'FULL'
+                        ? 'Full'
+                        : hero.status === 'CLOSED'
+                          ? 'Closed'
+                          : hero.status === 'CANCELLED'
+                            ? 'Cancelled'
+                            : hero.status === 'COMPLETED'
+                              ? 'Completed'
+                              : hero.status}
                   </Text>
                   <Text variant="meta" color="success">
                     {formatMoney(hero.listingType === 'OFFER' ? hero.expectedContribution : null)}
