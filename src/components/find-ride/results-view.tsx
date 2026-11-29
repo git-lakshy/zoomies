@@ -33,12 +33,24 @@ import {
   type TransportFilter,
 } from '@/lib/search';
 
-function spelledMatch(typed: string): string | null {
+function matchedPlace(typed: string) {
   const trimmed = typed.trim();
   if (!trimmed) return null;
   const id = resolvePlace(trimmed);
-  const place = PLACES.find((item) => item.id === id);
-  if (!place || foldPlace(trimmed) === foldPlace(place.name)) return null;
+  return PLACES.find((item) => item.id === id) ?? null;
+}
+
+function shownPlace(typed: string): string {
+  return matchedPlace(typed)?.name ?? typed;
+}
+
+function spelledMatch(typed: string): string | null {
+  const trimmed = typed.trim();
+  const place = matchedPlace(trimmed);
+  if (!place) return null;
+  const folded = foldPlace(trimmed);
+  const known = [place.name, ...place.aliases].some((alias) => foldPlace(alias) === folded);
+  if (known) return null;
   const codes = place.aliases.filter((alias) => alias.length <= 3).map((alias) => alias.toUpperCase());
   const suffix = codes.length > 0 ? ` (${codes.join(', ')})` : '';
   return `You typed '${trimmed}'. Showing ${place.name}${suffix}`;
@@ -153,7 +165,7 @@ export function ResultsView({ query }: { query: RideSearchQuery }) {
       <View style={styles.page}>
         <View style={styles.queryCard}>
           <Text variant="route" numberOfLines={2}>
-            {query.origin} → {query.destination}
+            {shownPlace(query.origin)} → {shownPlace(query.destination)}
           </Text>
           {[spelledMatch(query.origin), spelledMatch(query.destination)]
             .filter((line): line is string => line != null)
