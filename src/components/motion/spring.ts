@@ -2,6 +2,7 @@ import {
   type SharedValue,
   withSequence,
   withSpring,
+  withTiming,
   type WithSpringConfig,
 } from 'react-native-reanimated';
 
@@ -10,6 +11,14 @@ export const bumpSpring: WithSpringConfig = { damping: 14, stiffness: 260, mass:
 
 export function moveSpring(value: SharedValue<number>, to: number, config: WithSpringConfig = pressSpring) {
   value.value = withSpring(to, config);
+}
+
+export function setMotion(value: SharedValue<number>, to: number) {
+  value.value = to;
+}
+
+export function timeMotion(value: SharedValue<number>, to: number, duration: number) {
+  value.value = withTiming(to, { duration });
 }
 
 export function bumpSpringTo(value: SharedValue<number>) {
