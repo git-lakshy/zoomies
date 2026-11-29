@@ -309,6 +309,10 @@ where origin_place is null
    or origin_folded is null
    or destination_folded is null;
 
+alter table public.travel_listings
+  alter column origin_folded set not null,
+  alter column destination_folded set not null;
+
 create index if not exists travel_listings_origin_place_idx
   on public.travel_listings (origin_place);
 create index if not exists travel_listings_destination_place_idx
@@ -633,6 +637,19 @@ begin
         + case when flags.origin_exact then 20 else 0 end
         + 8
         + case when l.departure_date = source.departure_date then 10 else 6 end
+        + case
+          when l.listing_type = 'OFFER'
+            and (
+              l.expected_contribution is null
+              or (
+                source.listing_type = 'LOOKING'
+                and source.budget is not null
+                and l.expected_contribution <= source.budget
+              )
+            )
+          then 5
+          else 0
+        end
         + 5
       )::int as score,
       (
@@ -644,7 +661,20 @@ begin
             when l.departure_date = source.departure_date then 'Same day'
             else 'Within your flexible dates'
           end,
-          case when l.listing_type = 'LOOKING' then 'Not a confirmed ride' else null end,
+          case
+            when l.listing_type = 'OFFER' and l.expected_contribution is null then 'No contribution set'
+            when l.listing_type = 'OFFER'
+              and source.listing_type = 'LOOKING'
+              and source.budget is not null
+              and l.expected_contribution <= source.budget
+            then 'Within your budget'
+            else null
+          end,
+          case
+            when l.listing_type = 'OFFER' and l.seats_available = 1 then '1 seat left'
+            when l.listing_type = 'OFFER' then l.seats_available::text || ' seats left'
+            else 'Not a confirmed ride'
+          end,
           'Verified student'
         ]) with ordinality as t(item, ord)
         where item is not null
@@ -661,14 +691,28 @@ begin
     and abs(extract(epoch from (l.departure_time - source.departure_time)) / 60)::int
       <= greatest(l.flexibility_minutes, source.flexibility_minutes, 90)
     and (
-      source.listing_type <> 'OFFER'
-      or (
-        l.listing_type = 'LOOKING'
+      (
+        source.listing_type = 'OFFER'
+        and l.listing_type = 'LOOKING'
         and l.traveller_count <= source.seats_available
         and (
           source.expected_contribution is null
           or l.budget is null
           or l.budget >= source.expected_contribution
+        )
+      )
+      or (
+        source.listing_type = 'LOOKING'
+        and (
+          l.listing_type <> 'OFFER'
+          or (
+            l.seats_available >= source.traveller_count
+            and (
+              source.budget is null
+              or l.expected_contribution is null
+              or l.expected_contribution <= source.budget
+            )
+          )
         )
       )
     )

@@ -685,6 +685,69 @@ check(
   storedPlace.rows[0]?.origin_place === 'dsce' && storedPlace.rows[0]?.destination_place === 'airport',
   JSON.stringify(storedPlace.rows[0]),
 );
+const foldedRide = await publish(ids.riderA, 'Kempegowda Airport T1');
+const foldedOnInsert = await admin(
+  `select
+     origin_folded = public.fold_place(origin_label) as origin_ok,
+     destination_folded = public.fold_place(destination_label) as destination_ok
+   from public.travel_listings
+   where id = $1`,
+  [foldedRide],
+);
+check(
+  'a new listing stores the folded labels',
+  foldedOnInsert.rows[0]?.origin_ok === true && foldedOnInsert.rows[0]?.destination_ok === true,
+  JSON.stringify(foldedOnInsert.rows[0]),
+);
+const editor = await withUser(ids.riderA);
+await editor.query(
+  `select public.update_listing(
+     $1,
+     'PERSONAL_VEHICLE'::public.transport_type,
+     'DSCE Hostel',
+     'Majestic',
+     $2::date,
+     '18:30'::time,
+     10::smallint,
+     2::smallint,
+     null::smallint,
+     100::numeric,
+     null::numeric,
+     'Gate',
+     'Fixture'
+   )`,
+  [foldedRide, date],
+);
+await finish(editor, true);
+const foldedOnEdit = await admin(
+  `select origin_place, destination_place, origin_folded, destination_folded
+   from public.travel_listings
+   where id = $1`,
+  [foldedRide],
+);
+const foldedExpected = await admin(
+  `select public.fold_place('DSCE Hostel') as origin_folded, public.fold_place('Majestic') as destination_folded`,
+);
+check(
+  'editing a label recomputes the folded place',
+  foldedOnEdit.rows[0]?.origin_place === 'hostel' &&
+    foldedOnEdit.rows[0]?.destination_place === 'majestic' &&
+    foldedOnEdit.rows[0]?.origin_folded === foldedExpected.rows[0]?.origin_folded &&
+    foldedOnEdit.rows[0]?.destination_folded === foldedExpected.rows[0]?.destination_folded,
+  JSON.stringify(foldedOnEdit.rows[0]),
+);
+const foldedRequired = await admin(`
+  select attname, attnotnull
+  from pg_attribute
+  where attrelid = 'public.travel_listings'::regclass
+    and attname in ('origin_folded', 'destination_folded')
+    and not attisdropped
+`);
+check(
+  'folded labels are required',
+  foldedRequired.rows.length === 2 && foldedRequired.rows.every((row) => row.attnotnull === true),
+  JSON.stringify(foldedRequired.rows),
+);
 const roadSearch = await withUser(ids.riderB);
 const roadRows = await roadSearch.query(
   `select search_listings->>'id' as id
@@ -842,6 +905,78 @@ check(
   'a loose pickup still scores as the same point',
   pickup != null && pickup.reasons.includes('Same pickup point'),
   pickup ? JSON.stringify(pickup.reasons) : `${pickupRows.length} rows`,
+);
+
+const lookingClient = await withUser(ids.riderA);
+const lookingPost = await lookingClient.query(
+  `select public.publish_looking(
+     'EITHER'::public.transport_type,
+     'DSCE Main Gate',
+     'Majestic',
+     $1::date,
+     '18:30'::time,
+     30::smallint,
+     3::smallint,
+     50::numeric,
+     'Gate',
+     'Fixture'
+   ) as id`,
+  [date],
+);
+await finish(lookingClient, true);
+const smallOfferClient = await withUser(ids.riderB);
+const smallOffer = await smallOfferClient.query(
+  `select public.publish_offer(
+     'PERSONAL_VEHICLE'::public.transport_type,
+     'DSCE Main Gate',
+     'Majestic bus stand',
+     $1::date,
+     '19:00'::time,
+     30::smallint,
+     1::smallint,
+     100::numeric,
+     'Gate',
+     'Fixture'
+   ) as id`,
+  [date],
+);
+await finish(smallOfferClient, true);
+const fittingOfferClient = await withUser(ids.riderB);
+const fittingOffer = await fittingOfferClient.query(
+  `select public.publish_offer(
+     'PERSONAL_VEHICLE'::public.transport_type,
+     'DSCE Main Gate',
+     'Majestic',
+     $1::date,
+     '18:30'::time,
+     30::smallint,
+     3::smallint,
+     40::numeric,
+     'Gate',
+     'Fixture'
+   ) as id`,
+  [date],
+);
+await finish(fittingOfferClient, true);
+const suggestionClient = await withUser(ids.riderA);
+const suggestions = await suggestionClient.query(
+  `select suggest_matches->>'id' as id, suggest_matches->'reasons' as reasons
+   from public.suggest_matches($1)`,
+  [lookingPost.rows[0].id],
+);
+await finish(suggestionClient, false);
+const fitting = suggestions.rows.find((row) => row.id === fittingOffer.rows[0].id);
+const fittingReasons = Array.isArray(fitting?.reasons)
+  ? fitting.reasons
+  : typeof fitting?.reasons === 'string'
+    ? JSON.parse(fitting.reasons)
+    : [];
+check(
+  'a looking post skips an offer that is too small or too expensive',
+  !suggestions.rows.some((row) => row.id === smallOffer.rows[0].id) &&
+    fittingReasons.includes('Within your budget') &&
+    fittingReasons.includes('3 seats left'),
+  suggestions.rows.map((row) => row.id).join(','),
 );
 await finish(browser, false);
 
