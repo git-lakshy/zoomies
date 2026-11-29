@@ -240,6 +240,18 @@ export async function loadListingsByIds(ids: string[]): Promise<TravelListing[]>
   return ((data ?? []) as Record<string, unknown>[]).map(mapListingRow);
 }
 
+export async function loadActiveMemberNames(listingId: string): Promise<string[]> {
+  const { data, error } = await db()
+    .from('ride_members')
+    .select('user_id')
+    .eq('listing_id', listingId)
+    .eq('membership_status', 'ACTIVE');
+  if (error) throwDb(error);
+  const ids = (data ?? []).map((row) => String((row as { user_id: string }).user_id));
+  const people = await loadStudents(ids);
+  return people.map((person) => person.fullName.split(/\s+/)[0] ?? person.fullName);
+}
+
 export async function loadStudents(ids: string[]) {
   if (ids.length === 0) return [];
   const { data, error } = await db()

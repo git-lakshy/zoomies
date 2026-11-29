@@ -25,7 +25,9 @@ import {
   cancelRequest,
   expressInterest,
   leaveRide,
+  loadActiveMemberNames,
   loadListing,
+  loadStudents,
   reportUser,
   requestSeat,
   setListingStatus,
@@ -66,6 +68,7 @@ export function LiveListing({ id }: { id: string }) {
     work: () => Promise<void>;
   } | null>(null);
   const [confirmError, setConfirmError] = useState<string | null>(null);
+  const [authors, setAuthors] = useState<Record<string, { course: string | null; year: number | null }>>({});
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -76,6 +79,13 @@ export function LiveListing({ id }: { id: string }) {
       if (next) {
         const suggested = await suggestMatches(id).catch(() => []);
         setMatches(suggested.slice(0, 3));
+        const writerIds = [...new Set(next.comments.map((comment) => comment.authorId))];
+        const writers = writerIds.length > 0 ? await loadStudents(writerIds).catch(() => []) : [];
+        setAuthors(
+          Object.fromEntries(
+            writers.map((writer) => [writer.id, { course: writer.course ?? null, year: writer.year ?? null }]),
+          ),
+        );
       }
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Could not load this ride');
@@ -156,18 +166,31 @@ export function LiveListing({ id }: { id: string }) {
     const booked =
       offer && listing.listingType === 'OFFER' ? listing.totalSeats - listing.seatsAvailable : 0;
     if (status === 'CANCELLED') {
-      setConfirmError(null);
-      setConfirm({
-        title: 'Cancel this ride?',
-        message:
-          booked > 0
-            ? `${countLabel(booked, 'booked seat')} will be dropped. Those riders are notified and lose the chat. This cannot be undone.`
-            : 'The post comes down. This cannot be undone.',
-        destructive: true,
-        confirmLabel: 'Cancel ride',
-        cancelLabel: 'Keep ride',
-        work: () => setListingStatus(listing.id, status),
-      });
+      void (async () => {
+        let names: string[] = [];
+        try {
+          names = await loadActiveMemberNames(listing.id);
+        } catch {
+          names = [];
+        }
+        const named =
+          names.length === 1
+            ? `${names[0]} has a confirmed seat. They are notified and lose the chat. This cannot be undone.`
+            : names.length > 1
+              ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]} have confirmed seats. They are notified and lose the chat. This cannot be undone.`
+              : booked > 0
+                ? `${countLabel(booked, 'booked seat')} will be dropped. Those riders are notified and lose the chat. This cannot be undone.`
+                : 'The post comes down. This cannot be undone.';
+        setConfirmError(null);
+        setConfirm({
+          title: 'Cancel this ride?',
+          message: named,
+          destructive: true,
+          confirmLabel: 'Cancel ride',
+          cancelLabel: 'Keep ride',
+          work: () => setListingStatus(listing.id, status),
+        });
+      })();
       return;
     }
     if (status === 'COMPLETED') {
@@ -209,46 +232,115 @@ export function LiveListing({ id }: { id: string }) {
     });
   };
 
+  const canRequest = !mine && offer && listing.status === 'OPEN' && !activeMember && !pending;
+  const car = offer
+    ? listing.transportType === 'SHARED_CAB'
+      ? 'Shared cab'
+      : 'Personal car'
+    : listing.transportPreference === 'SHARED_CAB'
+      ? 'Shared cab'
+      : listing.transportPreference === 'PERSONAL_VEHICLE'
+        ? 'Car'
+        : 'Car or cab';
+  const eachPays = offer ? formatMoney(listing.expectedContribution) : `~ ${formatMoney(listing.budget)}`;
+
   return (
-    <Screen scroll contentContainerStyle={styles.content}>
+    <Screen
+      scroll
+      contentContainerStyle={styles.content}
+      footer={
+        !mine && offer && listing.status === 'OPEN' ? (
+          <View style={styles.footerRow}>
+            <Button
+              label={`Interested · ${detail.interestCount}`}
+              variant="secondary"
+              size="sm"
+              loading={busy}
+              onPress={() => {
+                if (!profile) {
+                  router.push('/(auth)/login');
+                  return;
+                }
+                void run(() => toggleInterest(listing.id, !detail.viewerInterested, profile.id));
+              }}
+              style={styles.footerButton}
+            />
+            {canRequest ? (
+              <Button
+                label="Request a seat"
+                size="sm"
+                loading={busy}
+                onPress={ask}
+                style={styles.footerButton}
+              />
+            ) : null}
+          </View>
+        ) : undefined
+      }
+    >
       <ScreenHeader title={offer ? 'Offer' : 'Looking'} subtitle={detail.creator.fullName} />
       <View style={styles.page}>
-        <Text variant="h2">
-          {listing.origin} → {listing.destination}
-        </Text>
-        <Text variant="meta">
-          {formatFullDate(listing.departureDate)} · {formatClock(listing.departureTime)} ·{' '}
-          {listing.status}
-        </Text>
-        <Text variant="bodySm" color="secondary">
-          {offer
-            ? `${listing.seatsAvailable} of ${listing.totalSeats} seats left · ${formatMoney(listing.expectedContribution)} suggested`
-            : `${listing.travellerCount} travelling · budget ${formatMoney(listing.budget)}`}
-        </Text>
+        <View style={styles.routeHead}>
+          <View style={[styles.rail, { backgroundColor: offer ? colors.offer : colors.looking }]} />
+          <View style={styles.routeCopy}>
+            <Text variant="overline" color={offer ? 'success' : 'secondary'}>
+              {offer ? 'Offer' : 'Looking'}
+            </Text>
+            <Text variant="h2">{listing.origin}</Text>
+            <Text variant="h2" color="secondary">
+              {listing.destination}
+            </Text>
+          </View>
+        </View>
+        <View style={styles.strip}>
+          <View style={styles.cell}>
+            <Text variant="caption" color="muted">
+              Leaves
+            </Text>
+            <Text variant="meta">{formatClock(listing.departureTime)}</Text>
+            <Text variant="caption" color="secondary">
+              {formatFullDate(listing.departureDate)}
+            </Text>
+          </View>
+          <View style={styles.cell}>
+            <Text variant="caption" color="muted">
+              {offer ? 'Seats left' : 'Going'}
+            </Text>
+            <Text variant="meta">{offer ? String(listing.seatsAvailable) : String(listing.travellerCount)}</Text>
+          </View>
+          <View style={styles.cell}>
+            <Text variant="caption" color="muted">
+              Each pays
+            </Text>
+            <Text variant="meta" color={offer ? 'success' : 'muted'}>
+              {eachPays}
+            </Text>
+          </View>
+        </View>
         {!offer ? (
-          <Text variant="label" color="secondary">
+          <Text variant="caption" color="secondary">
             Not a confirmed ride.
           </Text>
         ) : null}
-        {listing.originDetail ? (
-          <Text variant="bodySm" color="secondary">
-            Pickup: {listing.originDetail}
+        <View style={styles.fact}>
+          <Text variant="caption" color="muted">
+            Pickup
           </Text>
-        ) : null}
+          <Text variant="bodySm">{listing.originDetail?.trim() || 'Not set'}</Text>
+        </View>
+        <View style={styles.fact}>
+          <Text variant="caption" color="muted">
+            Car
+          </Text>
+          <Text variant="bodySm">{car}</Text>
+        </View>
+        <View style={styles.fact}>
+          <Text variant="caption" color="muted">
+            Fare
+          </Text>
+          <Text variant="bodySm">{eachPays}</Text>
+        </View>
         {listing.notes ? <Text variant="body">{listing.notes}</Text> : null}
-
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => {
-            if (!profile) return;
-            run(() => toggleInterest(listing.id, !detail.viewerInterested, profile.id));
-          }}
-          style={({ pressed }) => [styles.interest, pressed ? { opacity: 0.6 } : null]}
-        >
-          <Text variant="label" color={detail.viewerInterested ? 'accent' : 'secondary'}>
-            {detail.viewerInterested ? 'Interested' : 'Interested?'} · {detail.interestCount}
-          </Text>
-        </Pressable>
 
         {error ? (
           <Text variant="caption" color="danger">
@@ -318,7 +410,6 @@ export function LiveListing({ id }: { id: string }) {
               onChangeText={setMessage}
               placeholder="One backpack."
             />
-            <Button label="Request a seat" loading={busy} onPress={ask} />
           </View>
         ) : null}
         {!mine && pending && detail.viewerRequest ? (
@@ -362,12 +453,21 @@ export function LiveListing({ id }: { id: string }) {
             No replies yet.
           </Text>
         ) : (
-          detail.comments.map((comment) => (
-            <View key={comment.id} style={comment.parentId ? styles.reply : styles.comment}>
-              <Text variant="label">{comment.authorName}</Text>
-              <Text variant="bodySm">{comment.body}</Text>
-            </View>
-          ))
+          detail.comments.map((comment) => {
+            const writer = authors[comment.authorId];
+            const about = [writer?.course, writer?.year != null ? `Yr ${writer.year}` : null]
+              .filter(Boolean)
+              .join(' · ');
+            return (
+              <View key={comment.id} style={comment.parentId ? styles.reply : styles.comment}>
+                <Text variant="label">
+                  {comment.authorName}
+                  {about ? ` · ${about}` : ''}
+                </Text>
+                <Text variant="bodySm">{comment.body}</Text>
+              </View>
+            );
+          })
         )}
         {session && profile ? (
           <View style={styles.sheet}>
@@ -494,10 +594,43 @@ const styles = StyleSheet.create({
     gap: spacing[3],
     marginTop: spacing[3],
   },
-  interest: {
-    alignSelf: 'flex-start',
-    minHeight: 44,
-    justifyContent: 'center',
+  routeHead: {
+    flexDirection: 'row',
+    gap: spacing[3],
+  },
+  rail: {
+    width: 3,
+    borderRadius: radius.xs,
+  },
+  routeCopy: {
+    flex: 1,
+    gap: spacing[1],
+  },
+  strip: {
+    flexDirection: 'row',
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+  },
+  cell: {
+    flex: 1,
+    gap: spacing[1],
+    padding: spacing[3],
+    borderRightWidth: StyleSheet.hairlineWidth,
+    borderRightColor: colors.border,
+  },
+  fact: {
+    gap: spacing[1],
+    paddingVertical: spacing[2],
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border,
+  },
+  footerRow: {
+    flexDirection: 'row',
+    gap: spacing[2],
+  },
+  footerButton: {
+    flex: 1,
   },
   actions: {
     flexDirection: 'row',
