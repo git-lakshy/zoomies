@@ -2,6 +2,27 @@
 
 create schema if not exists extensions;
 
+do $$
+declare
+  ext_schema text;
+begin
+  select n.nspname into ext_schema
+  from pg_extension e
+  join pg_namespace n on n.oid = e.extnamespace
+  where e.extname = 'pg_trgm';
+  if ext_schema is not null and ext_schema <> 'extensions' then
+    execute 'alter extension pg_trgm set schema extensions';
+  end if;
+
+  select n.nspname into ext_schema
+  from pg_extension e
+  join pg_namespace n on n.oid = e.extnamespace
+  where e.extname = 'unaccent';
+  if ext_schema is not null and ext_schema <> 'extensions' then
+    execute 'alter extension unaccent set schema extensions';
+  end if;
+end $$;
+
 create extension if not exists pg_trgm with schema extensions;
 create extension if not exists unaccent with schema extensions;
 
@@ -336,19 +357,20 @@ begin
         and (l.origin_place = wanted or l.destination_place = wanted)
       )
       or (
-        wanted is null
-        and folded <> ''
+        folded <> ''
         and (
           position(folded in public.fold_place(l.origin_label)) > 0
           or position(folded in public.fold_place(l.destination_label)) > 0
-          or (
-            public.place_words_align(folded, public.fold_place(l.origin_label))
-            and extensions.similarity(folded, public.fold_place(l.origin_label)) >= 0.45
-          )
-          or (
-            public.place_words_align(folded, public.fold_place(l.destination_label))
-            and extensions.similarity(folded, public.fold_place(l.destination_label)) >= 0.45
-          )
+        )
+      )
+      or (
+        wanted is null
+        and folded <> ''
+        and (
+          public.place_words_align(folded, public.fold_place(l.origin_label))
+          and extensions.similarity(folded, public.fold_place(l.origin_label)) >= 0.45
+          or public.place_words_align(folded, public.fold_place(l.destination_label))
+          and extensions.similarity(folded, public.fold_place(l.destination_label)) >= 0.45
         )
       )
     )
@@ -404,8 +426,114 @@ begin
 end;
 $$;
 
+create or replace function public.search_listings(
+  p_origin text,
+  p_destination text,
+  p_date date,
+  p_flex_days int,
+  p_time_window text,
+  p_travellers int,
+  p_transport text,
+  p_max_budget numeric,
+  p_limit int default 40,
+  p_offset int default 0
+)
+returns setof jsonb
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+declare
+  v_uid uuid;
+  origin_id text := public.resolve_place(p_origin);
+  dest_id text := public.resolve_place(p_destination);
+  origin_folded text := public.fold_place(p_origin);
+  dest_folded text := public.fold_place(p_destination);
+  travellers int := greatest(coalesce(p_travellers, 1), 1);
+begin
+  v_uid := public.require_verified();
+
+  return query
+  select public.listing_payload(
+    l,
+    scored.score,
+    scored.reasons,
+    public.kind_of(l)
+  )
+  from public.travel_listings l
+  cross join lateral (
+    select
+      (
+        case
+          when dest_id is not null and l.destination_place = dest_id then 40
+          else 24
+        end
+        + case
+          when origin_id is not null and l.origin_place = origin_id then 20
+          when origin_id is null
+            and origin_folded <> ''
+            and position(origin_folded in public.fold_place(l.origin_label)) > 0
+          then 10
+          else 0
+        end
+        + case when coalesce(p_time_window, 'ANY') = 'ANY' then 8 else 20 end
+        + case when l.departure_date = p_date then 10 else 6 end
+        + 5
+      )::int as score,
+      array[
+        case
+          when dest_id is not null and l.destination_place = dest_id then 'Same destination'
+          else 'Close to your destination'
+        end
+      ]::text[] as reasons
+  ) scored
+  where l.college_id = public.current_college_id()
+    and l.status = 'OPEN'
+    and l.creator_id <> v_uid
+    and not public.users_blocked(v_uid, l.creator_id)
+    and (l.departure_date + l.departure_time) >= now() - interval '2 hours'
+    and abs(l.departure_date - p_date) <= greatest(coalesce(p_flex_days, 0), 0)
+    and public.in_time_window(l.departure_time, p_time_window)
+    and (l.listing_type <> 'OFFER' or l.seats_available >= travellers)
+    and (
+      p_max_budget is null
+      or l.listing_type <> 'OFFER'
+      or l.expected_contribution is null
+      or l.expected_contribution <= p_max_budget
+    )
+    and (
+      coalesce(p_transport, 'ANY') = 'ANY'
+      or (l.listing_type = 'OFFER' and l.transport_type::text = p_transport)
+      or (
+        l.listing_type = 'LOOKING'
+        and (l.transport_type::text = p_transport or l.transport_type::text = 'EITHER')
+      )
+    )
+    and (
+      (
+        dest_id is not null
+        and l.destination_place = dest_id
+      )
+      or (
+        dest_id is null
+        and dest_folded <> ''
+        and (
+          position(dest_folded in public.fold_place(l.destination_label)) > 0
+          or (
+            public.place_words_align(dest_folded, public.fold_place(l.destination_label))
+            and extensions.similarity(dest_folded, public.fold_place(l.destination_label)) >= 0.45
+          )
+        )
+      )
+    )
+  order by scored.score desc, l.departure_date, l.departure_time, l.id
+  offset least(greatest(coalesce(p_offset, 0), 0), 500)
+  limit least(greatest(coalesce(p_limit, 40), 1), 50);
+end;
+$$;
+
 grant select on public.places to authenticated;
 revoke insert, update, delete, truncate on public.places from anon, authenticated;
-grant execute on function public.resolve_place(text) to authenticated;
-grant execute on function public.fold_place(text) to authenticated;
-grant execute on function public.place_words_align(text, text) to authenticated;
+revoke all on function public.resolve_place(text) from public, anon, authenticated;
+revoke all on function public.fold_place(text) from public, anon, authenticated;
+revoke all on function public.place_words_align(text, text) from public, anon, authenticated;

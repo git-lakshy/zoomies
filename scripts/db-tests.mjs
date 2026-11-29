@@ -663,7 +663,7 @@ const otherRide = await publish(ids.riderA, 'Jayanagar 4th Block');
 const seeker = await withUser(ids.riderB);
 const found = await seeker.query(
   `select search_listings->>'id' as id
-   from public.search_listings('college', 'airprot', $1::date, 7, 'ANY', 1, 'ANY', null, 10, 0)`,
+   from public.search_listings('college', 'airprot', $1::date, 7, 'ANY', 1, 'ANY', null, 50, 0)`,
   [date],
 );
 await finish(seeker, false);
@@ -697,6 +697,77 @@ check(
   !roadRows.rows.some((row) => row.id === airportRide),
   roadRows.rows.map((row) => row.id).join(','),
 );
+
+const helperPriv = await admin(`
+  select
+    has_function_privilege('public', 'public.resolve_place(text)', 'execute') as public_resolve,
+    has_function_privilege('anon', 'public.resolve_place(text)', 'execute') as anon_resolve,
+    has_function_privilege('authenticated', 'public.resolve_place(text)', 'execute') as auth_resolve,
+    has_function_privilege('authenticated', 'public.fold_place(text)', 'execute') as auth_fold,
+    has_function_privilege('authenticated', 'public.place_words_align(text, text)', 'execute') as auth_align
+`);
+check(
+  'place helpers are not executable by anon or authenticated',
+  helperPriv.rows[0].public_resolve === false &&
+    helperPriv.rows[0].anon_resolve === false &&
+    helperPriv.rows[0].auth_resolve === false &&
+    helperPriv.rows[0].auth_fold === false &&
+    helperPriv.rows[0].auth_align === false,
+  JSON.stringify(helperPriv.rows[0]),
+);
+
+async function publishRoute(userId, origin, destination) {
+  const client = await withUser(userId);
+  const row = await client.query(
+    `select public.publish_offer(
+       'PERSONAL_VEHICLE'::public.transport_type,
+       $1,
+       $2,
+       $3::date,
+       '18:30'::time,
+       10::smallint,
+       2::smallint,
+       100::numeric,
+       'Gate',
+       'Fixture'
+     ) as id`,
+    [origin, destination, date],
+  );
+  await finish(client, true);
+  return row.rows[0].id;
+}
+
+const looseLabels = [
+  ['Majestic bus stand', 'majestic'],
+  ['KIA Terminal 1', 'kia'],
+  ['DSCE back gate', 'dsce'],
+  ['Banashankari metro', 'banashankari'],
+];
+const looseIds = [];
+for (const [label, query] of looseLabels) {
+  const unresolved = await admin(`select public.resolve_place($1) as id`, [label]);
+  check(
+    `${label} does not resolve`,
+    unresolved.rows[0].id == null,
+    String(unresolved.rows[0].id),
+  );
+  looseIds.push([query, await publishRoute(ids.riderA, 'Jayanagar 4th Block', label)]);
+}
+const browser = await withUser(ids.riderB);
+for (const [query, id] of looseIds) {
+  const foundIds = [];
+  for (let offset = 0; offset < 250; offset += 50) {
+    const page = await browser.query(
+      `select browse_listings->>'id' as id
+       from public.browse_listings('NEW', 'ALL', $1, 50, null, $2)`,
+      [query, offset],
+    );
+    foundIds.push(...page.rows.map((row) => row.id));
+    if (page.rows.length < 50) break;
+  }
+  check(`${query} still finds an unresolved label`, foundIds.includes(id), `${foundIds.length} rows`);
+}
+await finish(browser, false);
 
 const extProbeName = 'zoomies_ext_probe';
 const extProbeUrl = new URL(url);
@@ -752,6 +823,61 @@ try {
 } finally {
   if (extProbeOpen) await extProbe.end();
   await admin(`drop database if exists ${extProbeName} with (force)`);
+}
+
+const publicProbeName = 'zoomies_ext_public';
+const publicProbeUrl = new URL(url);
+publicProbeUrl.pathname = `/${publicProbeName}`;
+await admin(`drop database if exists ${publicProbeName} with (force)`);
+await admin(`create database ${publicProbeName} template template0`);
+const publicProbe = new pg.Client({ connectionString: publicProbeUrl.toString() });
+let publicProbeOpen = false;
+try {
+  await publicProbe.connect();
+  publicProbeOpen = true;
+  await publicProbe.query(`
+    create extension pg_trgm;
+    create extension unaccent;
+    create schema auth;
+    create table auth.users (
+      id uuid primary key,
+      email text,
+      email_confirmed_at timestamptz,
+      raw_user_meta_data jsonb
+    );
+    create function auth.uid() returns uuid language sql stable as $$ select null::uuid $$;
+  `);
+  for (const file of [
+    '0001_core_schema.sql',
+    '0002_board_schema.sql',
+    '0003_board_functions.sql',
+    '0004_places.sql',
+  ]) {
+    await publicProbe.query(
+      fs.readFileSync(new URL(`../supabase/migrations/${file}`, import.meta.url), 'utf8'),
+    );
+  }
+  const where = await publicProbe.query(`
+    select e.extname, n.nspname
+    from pg_extension e
+    join pg_namespace n on n.oid = e.extnamespace
+    where e.extname in ('pg_trgm', 'unaccent')
+  `);
+  const resolved = await publicProbe.query(`select public.resolve_place('airprot') as id`);
+  check(
+    'migrations move pg_trgm and unaccent out of public',
+    where.rows.length === 2 &&
+      where.rows.every((row) => row.nspname === 'extensions') &&
+      resolved.rows[0].id === 'airport',
+    `${where.rows.map((row) => `${row.extname}:${row.nspname}`).join(',')} ${resolved.rows[0]?.id}`,
+  );
+} catch (error) {
+  failures.push(
+    `migrations move pg_trgm and unaccent out of public: ${error instanceof Error ? error.message : error}`,
+  );
+} finally {
+  if (publicProbeOpen) await publicProbe.end();
+  await admin(`drop database if exists ${publicProbeName} with (force)`);
 }
 
 if (failures.length > 0) {
