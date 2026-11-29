@@ -93,53 +93,52 @@ export function Button({
 
   return (
     <Animated.View style={[animated, fullWidth ? styles.stretch : styles.hug, style]}>
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel ?? label}
-      accessibilityState={{ disabled: isInactive, busy: loading }}
-      testID={testID}
-      onPressIn={() => {
-        if (!reduced && !isInactive) moveSpring(scale, 0.97);
-      }}
-      onPressOut={() => {
-        moveSpring(scale, 1);
-      }}
-      onPress={
-        isInactive
-          ? undefined
-          : () => {
-              if (variant === 'primary' || variant === 'danger') {
-                tap();
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel ?? label}
+        accessibilityState={{ disabled: isInactive, busy: loading }}
+        testID={testID}
+        onPressIn={() => {
+          if (!reduced && !isInactive) moveSpring(scale, 0.97);
+        }}
+        onPressOut={() => {
+          moveSpring(scale, 1);
+        }}
+        onPress={
+          isInactive
+            ? undefined
+            : () => {
+                if (variant === 'primary' || variant === 'danger') {
+                  tap();
+                }
+                onPress?.();
               }
-              onPress?.();
-            }
-      }
-      disabled={isInactive}
-      style={({ pressed }) => [
-        styles.base,
-        fullWidth ? styles.fill : null,
-        {
-          minHeight: heights[size],
-          paddingVertical: spacing[2],
-          paddingHorizontal: horizontalPadding[size],
-          backgroundColor: pressed ? palette.pressed : palette.background,
-          borderColor: palette.border,
-          opacity: disabled && !loading ? opacity.disabled : 1,
-        },
-      ]}
-    >
-      {loading ? (
-        <ActivityIndicator size="small" color={palette.text} />
-      ) : icon && iconPosition === 'left' ? (
-        <View style={styles.iconLeft}>{icon}</View>
-      ) : null}
-      <Text style={[labelStyle, { color: palette.text }]} numberOfLines={1}>
-        {label}
-      </Text>
-      {!loading && icon && iconPosition === 'right' ? (
-        <View style={styles.iconRight}>{icon}</View>
-      ) : null}
-    </Pressable>
+        }
+        disabled={isInactive}
+        style={({ pressed }) => [
+          styles.base,
+          {
+            minHeight: heights[size],
+            paddingVertical: spacing[2],
+            paddingHorizontal: horizontalPadding[size],
+            backgroundColor: pressed ? palette.pressed : palette.background,
+            borderColor: palette.border,
+            opacity: disabled && !loading ? opacity.disabled : 1,
+          },
+        ]}
+      >
+        {loading ? (
+          <ActivityIndicator size="small" color={palette.text} />
+        ) : icon && iconPosition === 'left' ? (
+          <View style={styles.iconLeft}>{icon}</View>
+        ) : null}
+        <Text style={[labelStyle, { color: palette.text }]} numberOfLines={1}>
+          {label}
+        </Text>
+        {!loading && icon && iconPosition === 'right' ? (
+          <View style={styles.iconRight}>{icon}</View>
+        ) : null}
+      </Pressable>
     </Animated.View>
   );
 }
@@ -150,9 +149,6 @@ const styles = StyleSheet.create({
   },
   hug: {
     alignSelf: 'flex-start',
-  },
-  fill: {
-    alignSelf: 'stretch',
   },
   base: {
     flexDirection: 'row',
