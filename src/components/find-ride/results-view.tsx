@@ -50,17 +50,8 @@ export function ResultsView({ query }: { query: RideSearchQuery }) {
   const [attempt, setAttempt] = useState(0);
   const [hasMore, setHasMore] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
-  const searchKey = [
-    query.origin,
-    query.destination,
-    query.date,
-    query.flexDays,
-    query.timeWindow,
-    query.travellers,
-    query.transport,
-    query.maxBudget,
-    attempt,
-  ].join('|');
+  const { origin, destination, date, flexDays, timeWindow, travellers, transport: queryTransport, maxBudget } =
+    query;
 
   useEffect(() => {
     if (!session) return;
@@ -68,7 +59,10 @@ export function ResultsView({ query }: { query: RideSearchQuery }) {
     const timer = setTimeout(() => {
       setLoading(true);
       setError(null);
-      searchRides(query, { limit: 20, offset: 0 })
+      searchRides(
+        { origin, destination, date, flexDays, timeWindow, travellers, transport: queryTransport, maxBudget },
+        { limit: 20, offset: 0 },
+      )
         .then((found) => {
           if (!live) return;
           setRows(found);
@@ -85,9 +79,18 @@ export function ResultsView({ query }: { query: RideSearchQuery }) {
       live = false;
       clearTimeout(timer);
     };
-    // searchKey captures the query fields that should refetch.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [session, searchKey]);
+  }, [
+    session,
+    attempt,
+    origin,
+    destination,
+    date,
+    flexDays,
+    timeWindow,
+    travellers,
+    queryTransport,
+    maxBudget,
+  ]);
 
   const preview: ListingRecord[] = session
     ? []
