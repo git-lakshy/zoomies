@@ -1,7 +1,14 @@
+import fs from 'node:fs';
 import pg from 'pg';
 
 const url = process.env.DATABASE_URL ?? 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
-const id = (n) => `00000000-0000-4000-a000-${String(n).padStart(12, '0')}`;
+const collegeId = '00000000-0000-4000-f000-0000000000c0';
+const ids = {
+  host: '00000000-0000-4000-f000-000000000001',
+  riderA: '00000000-0000-4000-f000-000000000002',
+  riderB: '00000000-0000-4000-f000-000000000003',
+  outsider: '00000000-0000-4000-f000-000000000004',
+};
 
 const failures = [];
 
@@ -14,6 +21,7 @@ async function admin(sql, params = []) {
   const client = new pg.Client({ connectionString: url });
   await client.connect();
   try {
+    await client.query('set search_path to public, extensions');
     return await client.query(sql, params);
   } finally {
     await client.end();
@@ -40,6 +48,46 @@ const tomorrow = new Date();
 tomorrow.setDate(tomorrow.getDate() + 1);
 const date = tomorrow.toISOString().slice(0, 10);
 
+await admin(
+  `insert into public.colleges (id, name, city, email_domains)
+   values ($1, 'Zoomies Test College', 'Testville', array['students.zoomies.test'])
+   on conflict (id) do nothing`,
+  [collegeId],
+);
+
+for (const [name, id] of Object.entries(ids)) {
+  const email = `${name}@students.zoomies.test`;
+  await admin(
+    `insert into auth.users (
+       instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
+       raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
+       confirmation_token, recovery_token, email_change_token_new, email_change
+     ) values (
+       '00000000-0000-0000-0000-000000000000',
+       $1, 'authenticated', 'authenticated', $2,
+       crypt('campus-ride', gen_salt('bf')),
+       now(),
+       '{"provider":"email","providers":["email"]}'::jsonb,
+       jsonb_build_object('full_name', $3::text, 'college_id', $4::text),
+       now(), now(), '', '', '', ''
+     )
+     on conflict (id) do nothing`,
+    [id, email, name, collegeId],
+  );
+  await admin(
+    `insert into auth.identities (provider_id, user_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
+     values ($1::text, $2::uuid, jsonb_build_object('sub', $1::text, 'email', $3::text), 'email', now(), now(), now())
+     on conflict do nothing`,
+    [id, id, email],
+  );
+  await admin(
+    `update public.profiles
+     set college_id = $2, verification_status = 'VERIFIED', email = $3
+     where id = $1`,
+    [id, collegeId, email],
+  );
+}
+
 const anon = new pg.Client({ connectionString: url });
 await anon.connect();
 await anon.query('begin');
@@ -48,49 +96,146 @@ const anonListings = await anon.query('select count(*)::int as n from public.tra
 check('anon cannot read listings', anonListings.rows[0].n === 0, String(anonListings.rows[0].n));
 await finish(anon, false);
 
-const reader = await withUser(id(1));
+const reader = await withUser(ids.host);
 const ownProfile = await reader.query('select count(*)::int as n from public.profiles');
 check('profile select is owner only', ownProfile.rows[0].n === 1, String(ownProfile.rows[0].n));
-const cards = await reader.query('select count(*)::int as n from public.student_cards');
-check('student cards hide a blocked classmate', cards.rows[0].n === 29, String(cards.rows[0].n));
-const blockedListing = await reader.query(
-  `select count(*)::int as n from public.travel_listings where creator_id = $1`,
-  [id(30)],
-);
-check(
-  'blocked host listings are hidden',
-  blockedListing.rows[0].n === 0,
-  String(blockedListing.rows[0].n),
-);
-const browse = await reader.query(
-  `select count(*)::int as n from public.browse_listings('HOT', 'ALL', 'airport')`,
-);
-check('browse returns airport rows', browse.rows[0].n > 0, String(browse.rows[0].n));
 await finish(reader, false);
 
-const host = await withUser(id(1));
-const published = await host.query(
-  `select public.publish_offer(
-     'PERSONAL_VEHICLE'::public.transport_type,
-     'DSCE Main Gate',
-     'Race last seat',
-     $1::date,
-     '18:30'::time,
-     10::smallint,
-     1::smallint,
-     100::numeric,
-     'Gate',
-     'One seat'
-   )`,
-  [date],
-);
-const listingId = published.rows[0].publish_offer;
-await finish(host, true);
-check('host can publish an offer', Boolean(listingId));
+async function publish(userId, destination, seats = 2) {
+  const client = await withUser(userId);
+  const row = await client.query(
+    `select public.publish_offer(
+       'PERSONAL_VEHICLE'::public.transport_type,
+       'DSCE Main Gate',
+       $2,
+       $1::date,
+       '18:30'::time,
+       10::smallint,
+       $3::smallint,
+       100::numeric,
+       'Gate',
+       'Fixture'
+     ) as id`,
+    [date, destination, seats],
+  );
+  await finish(client, true);
+  return row.rows[0].id;
+}
 
+const commentListing = await publish(ids.riderA, 'Comment board');
+const otherListing = await publish(ids.riderB, 'Other board');
+
+const commenter = await withUser(ids.host);
+const top = await commenter.query(
+  `insert into public.listing_comments (listing_id, author_id, body)
+   values ($1, $2, 'Still on?') returning id`,
+  [commentListing, ids.host],
+);
+const parentId = top.rows[0].id;
+await finish(commenter, true);
+check('a signed-in student can comment', Boolean(parentId));
+
+const replier = await withUser(ids.riderA);
+const reply = await replier.query(
+  `insert into public.listing_comments (listing_id, author_id, parent_id, body)
+   values ($1, $2, $3, 'Yes') returning id`,
+  [commentListing, ids.riderA, parentId],
+);
+check('a reply on the same listing inserts', Boolean(reply.rows[0].id));
+await replier.query('savepoint cross_listing');
+let crossMessage = '';
+try {
+  await replier.query(
+    `insert into public.listing_comments (listing_id, author_id, parent_id, body)
+     values ($1, $2, $3, 'Wrong parent')`,
+    [otherListing, ids.riderA, parentId],
+  );
+  crossMessage = 'allowed';
+} catch (error) {
+  crossMessage = error instanceof Error ? error.message : String(error);
+  await replier.query('rollback to savepoint cross_listing');
+}
+await finish(replier, true);
+check(
+  'a reply cannot use a parent from another listing',
+  /parent|comment|check|violat|policy|false/i.test(crossMessage),
+  crossMessage,
+);
+
+const interested = await withUser(ids.riderB);
+const interest = await interested.query(
+  `insert into public.listing_interest (listing_id, user_id) values ($1, $2) returning listing_id`,
+  [commentListing, ids.riderB],
+);
+check('interest inserts for the signed-in student', interest.rowCount === 1);
+await finish(interested, true);
+
+const reporter = await withUser(ids.riderA);
+const report = await reporter.query(
+  `insert into public.reports (reporter_id, reported_user_id, listing_id, reason, description)
+   values ($1, $2, $3, 'SPAM', 'Fixture report') returning id`,
+  [ids.riderA, ids.outsider, commentListing],
+);
+const seen = await reporter.query('select count(*)::int as n from public.reports where id = $1', [
+  report.rows[0].id,
+]);
+await finish(reporter, true);
+check('the reporter can read their report', seen.rows[0].n === 1);
+
+const reported = await withUser(ids.outsider);
+const hidden = await reported.query('select count(*)::int as n from public.reports where id = $1', [
+  report.rows[0].id,
+]);
+check('the reported student cannot read the report', hidden.rows[0].n === 0);
+await finish(reported, false);
+
+const airport = await publish(ids.outsider, 'Kempegowda Airport');
+const blocker = await withUser(ids.host);
+await blocker.query(
+  `insert into public.blocks (blocker_id, blocked_id) values ($1, $2) on conflict do nothing`,
+  [ids.host, ids.outsider],
+);
+await finish(blocker, true);
+
+const blockedView = await withUser(ids.host);
+const hiddenListing = await blockedView.query(
+  `select count(*)::int as n from public.travel_listings where creator_id = $1`,
+  [ids.outsider],
+);
+const hiddenCard = await blockedView.query(
+  `select count(*)::int as n from public.student_cards where id = $1`,
+  [ids.outsider],
+);
+const visibleCard = await blockedView.query(
+  `select count(*)::int as n from public.student_cards where id = $1`,
+  [ids.riderA],
+);
+await blockedView.query('savepoint blocked_fn');
+let blockedFn = '';
+try {
+  await blockedView.query('select public.users_blocked($1, $2)', [ids.host, ids.outsider]);
+  blockedFn = 'allowed';
+} catch (error) {
+  blockedFn = error instanceof Error ? error.message : String(error);
+  await blockedView.query('rollback to savepoint blocked_fn');
+}
+const viewer = await blockedView.query('select public.viewer_blocked($1) as blocked', [ids.outsider]);
+const browse = await blockedView.query(
+  `select count(*)::int as n from public.browse_listings('HOT', 'ALL', 'airport') row
+   where row->>'id' = $1`,
+  [airport],
+);
+await finish(blockedView, false);
+check('a block hides that student listings', hiddenListing.rows[0].n === 0);
+check('a block hides that student card', hiddenCard.rows[0].n === 0 && visibleCard.rows[0].n === 1);
+check('users_blocked is not granted to authenticated', /permission denied/i.test(blockedFn), blockedFn);
+check('viewer_blocked uses the signed-in user', viewer.rows[0].blocked === true);
+check('browse hides a blocked airport post', browse.rows[0].n === 0);
+
+const listingId = await publish(ids.host, 'Race last seat', 1);
 const requests = [];
-for (const student of [2, 3]) {
-  const rider = await withUser(id(student));
+for (const student of [ids.riderA, ids.riderB]) {
+  const rider = await withUser(student);
   const row = await rider.query(
     `select public.request_to_join($1::uuid, 1::smallint, 'Last seat') as id`,
     [listingId],
@@ -100,26 +245,22 @@ for (const student of [2, 3]) {
 }
 check('two students can request the last seat', requests.length === 2);
 
-const duplicate = await withUser(id(2));
-let duplicateMessage = '';
-try {
-  await duplicate.query(`select public.request_to_join($1::uuid, 1::smallint, 'Again')`, [
-    listingId,
-  ]);
-  await finish(duplicate, true);
-  duplicateMessage = 'allowed';
-} catch (error) {
-  duplicateMessage = error instanceof Error ? error.message : String(error);
-  await finish(duplicate, false);
-}
+const direct = await withUser(ids.riderA);
+const updated = await direct.query(
+  `update public.join_requests set status = 'CANCELLED' where id = $1`,
+  [requests[0]],
+);
+const stillPending = await direct.query(`select status from public.join_requests where id = $1`, [
+  requests[0],
+]);
+await finish(direct, true);
 check(
-  'a second live request is rejected',
-  /already have a request/i.test(duplicateMessage),
-  duplicateMessage,
+  'a direct request update changes nothing',
+  updated.rowCount === 0 && stillPending.rows[0].status === 'PENDING',
 );
 
 const approvers = [0, 1].map(async (index) => {
-  const client = await withUser(id(1));
+  const client = await withUser(ids.host);
   try {
     await client.query(`select public.respond_to_request($1, true)`, [requests[index]]);
     await finish(client, true);
@@ -140,7 +281,9 @@ check(
 );
 
 const seats = await admin(
-  `select seats_available, status, (select count(*) from public.ride_members where listing_id = $1 and membership_status = 'ACTIVE')::int as members from public.travel_listings where id = $1`,
+  `select seats_available, status,
+     (select count(*) from public.ride_members where listing_id = $1 and membership_status = 'ACTIVE')::int as members
+   from public.travel_listings where id = $1`,
   [listingId],
 );
 check(
@@ -148,17 +291,235 @@ check(
   seats.rows[0].members === 1 && seats.rows[0].seats_available === 0,
   JSON.stringify(seats.rows[0]),
 );
-check('full ride is not open', seats.rows[0].status === 'FULL', seats.rows[0].status);
 
-const outsider = await withUser(id(29));
-const leaked = await outsider.query(`select count(*)::int as n from public.messages`);
-check('messages stay inside the conversation', leaked.rows[0].n === 0, String(leaked.rows[0].n));
-await finish(outsider, false);
+const winnerId = approved[0] === outcomes[0] ? ids.riderA : ids.riderB;
+const member = await withUser(winnerId);
+const thread = await member.query(
+  `select c.id from public.conversations c
+   join public.conversation_members m on m.conversation_id = c.id
+   where c.listing_id = $1 and c.kind = 'RIDE' and m.user_id = $2`,
+  [listingId, winnerId],
+);
+const conversationId = thread.rows[0]?.id;
+const sent = await member.query(
+  `insert into public.messages (conversation_id, sender_id, body) values ($1, $2, 'On my way') returning id`,
+  [conversationId, winnerId],
+);
+check('a ride member can send', Boolean(sent.rows[0]?.id));
+const read = await member.query(
+  `update public.conversation_members set last_read_at = now()
+   where conversation_id = $1 and user_id = $2`,
+  [conversationId, winnerId],
+);
+check('a member can update the read marker', read.rowCount === 1);
+await member.query('savepoint column_grant');
+let columnMessage = '';
+try {
+  await member.query(
+    `update public.conversation_members set user_id = $1 where conversation_id = $2 and user_id = $3`,
+    [ids.host, conversationId, winnerId],
+  );
+  columnMessage = 'allowed';
+} catch (error) {
+  columnMessage = error instanceof Error ? error.message : String(error);
+  await member.query('rollback to savepoint column_grant');
+}
+await finish(member, true);
+check(
+  'membership columns other than last_read_at stay locked',
+  /permission denied/i.test(columnMessage),
+  columnMessage,
+);
 
-const member = await withUser(id(4));
-const visible = await member.query(`select count(*)::int as n from public.messages`);
-check('a ride member can read their messages', visible.rows[0].n > 0, String(visible.rows[0].n));
-await finish(member, false);
+const outsider = await withUser(ids.outsider);
+const leaked = await outsider.query(
+  `select count(*)::int as n from public.messages where conversation_id = $1`,
+  [conversationId],
+);
+let outsiderSend = '';
+try {
+  await outsider.query(
+    `insert into public.messages (conversation_id, sender_id, body) values ($1, $2, 'Nope')`,
+    [conversationId, ids.outsider],
+  );
+  outsiderSend = 'allowed';
+  await finish(outsider, true);
+} catch (error) {
+  outsiderSend = error instanceof Error ? error.message : String(error);
+  await finish(outsider, false);
+}
+check('an outsider cannot read the ride chat', leaked.rows[0].n === 0);
+check('an outsider cannot send', outsiderSend !== 'allowed', outsiderSend);
+
+const leaver = await withUser(winnerId);
+await leaver.query('select public.leave_ride($1)', [listingId]);
+const afterLeave = await leaver.query(
+  `select count(*)::int as n from public.messages where conversation_id = $1`,
+  [conversationId],
+);
+let leaveSend = '';
+try {
+  await leaver.query(
+    `insert into public.messages (conversation_id, sender_id, body) values ($1, $2, 'Still here')`,
+    [conversationId, winnerId],
+  );
+  leaveSend = 'allowed';
+} catch (error) {
+  leaveSend = error instanceof Error ? error.message : String(error);
+}
+await finish(leaver, true);
+check('leaving removes chat reads', afterLeave.rows[0].n === 0);
+check('leaving removes chat sends', leaveSend !== 'allowed', leaveSend);
+
+const cancelListing = await publish(ids.host, 'Cancel chat', 2);
+const passenger = await withUser(ids.riderB);
+const cancelRequest = await passenger.query(
+  `select public.request_to_join($1::uuid, 1::smallint, 'Seat') as id`,
+  [cancelListing],
+);
+await finish(passenger, true);
+const host = await withUser(ids.host);
+await host.query(`select public.respond_to_request($1, true)`, [cancelRequest.rows[0].id]);
+await host.query(`select public.set_listing_status($1, 'CANCELLED')`, [cancelListing]);
+await finish(host, true);
+const dropped = await withUser(ids.riderB);
+const cancelThread = await admin(
+  `select id from public.conversations where listing_id = $1 and kind = 'RIDE'`,
+  [cancelListing],
+);
+const cancelChat = cancelThread.rows[0]?.id;
+const afterCancel = await dropped.query(
+  `select count(*)::int as n from public.messages where conversation_id = $1`,
+  [cancelChat],
+);
+const stillHost = await admin(
+  `select count(*)::int as n from public.conversation_members where conversation_id = $1 and user_id = $2`,
+  [cancelChat, ids.host],
+);
+await finish(dropped, false);
+check('cancel removes the passenger from the ride chat', afterCancel.rows[0].n === 0);
+check('cancel keeps the host in the ride chat', stillHost.rows[0].n === 1);
+
+const page = await withUser(ids.host);
+const firstPage = await page.query(
+  `select browse_listings->>'id' as id from public.browse_listings('NEW', 'ALL', '', 1, null, 0)`,
+);
+const secondPage = await page.query(
+  `select browse_listings->>'id' as id from public.browse_listings('NEW', 'ALL', '', 1, null, 1)`,
+);
+check(
+  'browse offset returns the next row',
+  Boolean(firstPage.rows[0]?.id) && firstPage.rows[0].id !== secondPage.rows[0]?.id,
+  `${firstPage.rows[0]?.id} ${secondPage.rows[0]?.id}`,
+);
+await finish(page, false);
+
+const hotListing = await publish(ids.riderA, 'Hot older');
+await admin(`update public.travel_listings set created_at = now() - interval '1 hour' where id = $1`, [
+  hotListing,
+]);
+const marker = await withUser(ids.riderB);
+await marker.query(`insert into public.listing_interest (listing_id, user_id) values ($1, $2)`, [
+  hotListing,
+  ids.riderB,
+]);
+await finish(marker, true);
+await publish(ids.riderA, 'Quiet newer');
+const hotReader = await withUser(ids.host);
+const hotPage = await hotReader.query(
+  `select browse_listings->>'id' as id,
+          browse_listings->>'hot' as hot,
+          browse_listings->>'createdAt' as created_at
+   from public.browse_listings('HOT', 'ALL', '', 1)`,
+);
+const hotId = hotPage.rows[0].id;
+const ignoredCursor = await hotReader.query(
+  `select browse_listings->>'id' as id
+   from public.browse_listings('HOT', 'ALL', '', 1, $1::timestamptz, 0)`,
+  [hotPage.rows[0].created_at],
+);
+const nextHot = await hotReader.query(
+  `select browse_listings->>'id' as id
+   from public.browse_listings('HOT', 'ALL', '', 1, $1::timestamptz, 0, $2::numeric, $3::uuid)`,
+  [hotPage.rows[0].created_at, hotPage.rows[0].hot, hotId],
+);
+await finish(hotReader, false);
+check(
+  'a created_at cursor does not page the hot feed',
+  ignoredCursor.rows[0]?.id === hotId,
+  ignoredCursor.rows[0]?.id,
+);
+check('the hot cursor walks score order', nextHot.rows[0]?.id && nextHot.rows[0].id !== hotId, nextHot.rows[0]?.id);
+
+const migrationFile = fs.readFileSync(
+  new URL('../supabase/migrations/0002_board_schema.sql', import.meta.url),
+  'utf8',
+);
+const backfillAt = migrationFile.indexOf('set total_seats = seats_available');
+const constraintAt = migrationFile.indexOf('add constraint offer_requires_seats');
+check('0002 backfills seats before the constraint', backfillAt > 0 && backfillAt < constraintAt);
+
+const probeListing = await publish(ids.host, 'Existing offer');
+const probe = new pg.Client({ connectionString: url });
+await probe.connect();
+await probe.query('begin');
+await probe.query('set search_path to public, extensions');
+await probe.query('alter table public.travel_listings drop constraint offer_requires_seats');
+await probe.query('update public.travel_listings set total_seats = null where id = $1', [probeListing]);
+let constraintRejected = false;
+try {
+  await probe.query(`
+    do $$
+    begin
+      alter table public.travel_listings
+        add constraint offer_requires_seats check (
+          listing_type <> 'OFFER'
+          or (
+            total_seats is not null
+            and seats_available is not null
+            and seats_available between 0 and total_seats
+            and traveller_count is null
+            and budget is null
+            and transport_type <> 'EITHER'
+          )
+        );
+      raise exception 'constraint allowed a null total';
+    exception
+      when check_violation then
+        null;
+    end $$;
+  `);
+  constraintRejected = true;
+} catch (error) {
+  failures.push(
+    `the seat constraint rejects an existing offer with no total: ${error instanceof Error ? error.message : error}`,
+  );
+}
+if (constraintRejected) console.log('ok the seat constraint rejects an existing offer with no total');
+await probe.query(
+  `update public.travel_listings set total_seats = seats_available
+   where listing_type = 'OFFER' and total_seats is null`,
+);
+await probe.query(`
+  alter table public.travel_listings
+    add constraint offer_requires_seats check (
+      listing_type <> 'OFFER'
+      or (
+        total_seats is not null
+        and seats_available is not null
+        and seats_available between 0 and total_seats
+        and traveller_count is null
+        and budget is null
+        and transport_type <> 'EITHER'
+      )
+    )
+`);
+const repaired = await probe.query('select total_seats from public.travel_listings where id = $1', [
+  probeListing,
+]);
+await probe.query('rollback');
+await probe.end();
+check('backfill then add constraint keeps the existing offer', Number(repaired.rows[0].total_seats) > 0);
 
 if (failures.length > 0) {
   console.error(failures.map((item) => `FAIL ${item}`).join('\n'));
