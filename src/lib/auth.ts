@@ -68,9 +68,13 @@ export function isValidEmail(email: string): boolean {
   return EMAIL_PATTERN.test(email.trim());
 }
 
+const DEV_FIXTURE_DOMAIN = 'students.zoomies.test';
+
 /** Client-side hint only; the database remains the authority on allowed domains. */
-export function looksLikeLaunchCollegeEmail(email: string): boolean {
-  return email.trim().toLowerCase().endsWith(`@${APP.launchCollege.emailDomain}`);
+export function looksLikeLaunchCollegeEmail(email: string, dev = __DEV__): boolean {
+  const domain = emailDomain(email);
+  if (domain === APP.launchCollege.emailDomain) return true;
+  return dev && domain === DEV_FIXTURE_DOMAIN;
 }
 
 function emailDomain(email: string): string {
@@ -153,6 +157,12 @@ export function isEmailNotConfirmedError(error: unknown): boolean {
 export async function resolveCollegeForEmail(email: string): Promise<CollegeOption> {
   const client = requireSupabaseClient();
   const domain = emailDomain(email);
+
+  if (domain === DEV_FIXTURE_DOMAIN && !__DEV__) {
+    throw new Error(
+      `Use your ${APP.launchCollege.shortName} email (@${APP.launchCollege.emailDomain}) to sign up.`,
+    );
+  }
 
   const { data, error } = await client
     .from('colleges')

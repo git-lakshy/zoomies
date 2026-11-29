@@ -99,17 +99,18 @@ Requires Docker and the Supabase CLI.
 
 ```bash
 supabase start
+npm run seed:dev
 npm run test:db
 ```
 
-`supabase start` prints a local anon key. Put it in `.env.local` with the local API URL (`http://127.0.0.1:54321`). Do not point this app at the hosted project from a development checkout, and do not run `supabase db push` against it.
+`supabase start` prints a local anon key. Put it in `.env.local` with the local API URL (`http://127.0.0.1:54321`). Do not point this app at the hosted project from a development checkout, and do not run `supabase db push` against it. `db reset` loads `seed.sql` only.
 
-`supabase/seed.dev.sql` loads invented DSCE students, listings, requests, chats and notifications. Every local account uses the password `campus-ride`. Examples:
+`npm run seed:dev` loads invented students, listings, requests, chats and notifications into the local database. It refuses any URL that is not localhost. Every local account uses the password `campus-ride` on `@students.zoomies.test`. Examples:
 
-- `aanya.rao.dev@dsce.edu.in`
-- `kabir.menon.dev@dsce.edu.in`
+- `aanya.rao.dev@students.zoomies.test`
+- `kabir.menon.dev@students.zoomies.test`
 
-A development build can show a Dev login button when both `__DEV__` is true and `EXPO_PUBLIC_DEV_LOGIN=1`. Set `EXPO_PUBLIC_DEV_LOGIN_EMAIL` and `EXPO_PUBLIC_DEV_LOGIN_PASSWORD` in `.env.local`. That button is absent from production builds.
+A development build can show a Dev login button when both `__DEV__` is true and `EXPO_PUBLIC_DEV_LOGIN=1`. Set `EXPO_PUBLIC_DEV_LOGIN_EMAIL` and `EXPO_PUBLIC_DEV_LOGIN_PASSWORD` in `.env.local`. Do not set `EXPO_PUBLIC_DEV_LOGIN`, `EXPO_PUBLIC_DEV_LOGIN_EMAIL`, or `EXPO_PUBLIC_DEV_LOGIN_PASSWORD` on an EAS production profile. That button is absent from production builds. The fixture domain is accepted by the client only while `__DEV__` is true.
 
 ## Notes
 

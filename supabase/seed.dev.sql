@@ -1,9 +1,28 @@
--- Local fixtures for the DSCE board.
--- Every account uses the password campus-ride.
--- Example: aanya.rao.dev@dsce.edu.in
+-- Local fixtures. Password for every account: campus-ride.
+-- Example: aanya.rao.dev@students.zoomies.test
+-- Load with npm run seed:dev. This file is not part of sql_paths.
 
--- Local development fixtures. Invented students. Password for every account: campus-ride
--- Do not apply this file to a hosted project.
+do $$
+begin
+  if current_setting('zoomies.local_seed', true) is distinct from 'on' then
+    raise exception 'seed.dev.sql refused: local seed setting is not on';
+  end if;
+  if exists (
+    select 1
+    from auth.users
+    where split_part(lower(email), '@', 2) is distinct from 'students.zoomies.test'
+  ) then
+    raise exception 'seed.dev.sql refused: auth.users already has a non-fixture email';
+  end if;
+end $$;
+
+insert into public.colleges (name, city, email_domains)
+values (
+  'DSCE local board',
+  'Bengaluru',
+  array['students.zoomies.test']
+)
+on conflict (name, city) do nothing;
 
 do $$
 declare
@@ -13,7 +32,7 @@ declare
 begin
   select id into v_college
   from public.colleges
-  where 'dsce.edu.in' = any (email_domains)
+  where 'students.zoomies.test' = any (email_domains)
   limit 1;
 
 
@@ -26,7 +45,7 @@ begin
     '00000000-0000-4000-a000-000000000001',
     'authenticated',
     'authenticated',
-    'aanya.rao.dev@dsce.edu.in',
+    'aanya.rao.dev@students.zoomies.test',
     crypt('campus-ride', gen_salt('bf')),
     now(),
     '{"provider":"email","providers":["email"]}',
@@ -37,7 +56,7 @@ begin
   values (
     '00000000-0000-4000-a000-000000000001',
     '00000000-0000-4000-a000-000000000001',
-    jsonb_build_object('sub', '00000000-0000-4000-a000-000000000001', 'email', 'aanya.rao.dev@dsce.edu.in'),
+    jsonb_build_object('sub', '00000000-0000-4000-a000-000000000001', 'email', 'aanya.rao.dev@students.zoomies.test'),
     'email', now(), now(), now()
   );
   update public.profiles
@@ -58,7 +77,7 @@ begin
     '00000000-0000-4000-a000-000000000002',
     'authenticated',
     'authenticated',
-    'kabir.menon.dev@dsce.edu.in',
+    'kabir.menon.dev@students.zoomies.test',
     crypt('campus-ride', gen_salt('bf')),
     now(),
     '{"provider":"email","providers":["email"]}',
@@ -69,7 +88,7 @@ begin
   values (
     '00000000-0000-4000-a000-000000000002',
     '00000000-0000-4000-a000-000000000002',
-    jsonb_build_object('sub', '00000000-0000-4000-a000-000000000002', 'email', 'kabir.menon.dev@dsce.edu.in'),
+    jsonb_build_object('sub', '00000000-0000-4000-a000-000000000002', 'email', 'kabir.menon.dev@students.zoomies.test'),
     'email', now(), now(), now()
   );
   update public.profiles
@@ -90,7 +109,7 @@ begin
     '00000000-0000-4000-a000-000000000003',
     'authenticated',
     'authenticated',
-    'meher.iyer.dev@dsce.edu.in',
+    'meher.iyer.dev@students.zoomies.test',
     crypt('campus-ride', gen_salt('bf')),
     now(),
     '{"provider":"email","providers":["email"]}',
@@ -101,7 +120,7 @@ begin
   values (
     '00000000-0000-4000-a000-000000000003',
     '00000000-0000-4000-a000-000000000003',
-    jsonb_build_object('sub', '00000000-0000-4000-a000-000000000003', 'email', 'meher.iyer.dev@dsce.edu.in'),
+    jsonb_build_object('sub', '00000000-0000-4000-a000-000000000003', 'email', 'meher.iyer.dev@students.zoomies.test'),
     'email', now(), now(), now()
   );
   update public.profiles
@@ -122,7 +141,7 @@ begin
     '00000000-0000-4000-a000-000000000004',
     'authenticated',
     'authenticated',
-    'rohan.deshpande.dev@dsce.edu.in',
+    'rohan.deshpande.dev@students.zoomies.test',
     crypt('campus-ride', gen_salt('bf')),
     now(),
     '{"provider":"email","providers":["email"]}',
@@ -133,7 +152,7 @@ begin
   values (
     '00000000-0000-4000-a000-000000000004',
     '00000000-0000-4000-a000-000000000004',
-    jsonb_build_object('sub', '00000000-0000-4000-a000-000000000004', 'email', 'rohan.deshpande.dev@dsce.edu.in'),
+    jsonb_build_object('sub', '00000000-0000-4000-a000-000000000004', 'email', 'rohan.deshpande.dev@students.zoomies.test'),
     'email', now(), now(), now()
   );
   update public.profiles
@@ -154,7 +173,7 @@ begin
     '00000000-0000-4000-a000-000000000005',
     'authenticated',
     'authenticated',
-    'sara.khan.dev@dsce.edu.in',
+    'sara.khan.dev@students.zoomies.test',
     crypt('campus-ride', gen_salt('bf')),
     now(),
     '{"provider":"email","providers":["email"]}',
@@ -165,7 +184,7 @@ begin
   values (
     '00000000-0000-4000-a000-000000000005',
     '00000000-0000-4000-a000-000000000005',
-    jsonb_build_object('sub', '00000000-0000-4000-a000-000000000005', 'email', 'sara.khan.dev@dsce.edu.in'),
+    jsonb_build_object('sub', '00000000-0000-4000-a000-000000000005', 'email', 'sara.khan.dev@students.zoomies.test'),
     'email', now(), now(), now()
   );
   update public.profiles
@@ -186,7 +205,7 @@ begin
     '00000000-0000-4000-a000-000000000006',
     'authenticated',
     'authenticated',
-    'vikram.bhat.dev@dsce.edu.in',
+    'vikram.bhat.dev@students.zoomies.test',
     crypt('campus-ride', gen_salt('bf')),
     now(),
     '{"provider":"email","providers":["email"]}',
@@ -197,7 +216,7 @@ begin
   values (
     '00000000-0000-4000-a000-000000000006',
     '00000000-0000-4000-a000-000000000006',
-    jsonb_build_object('sub', '00000000-0000-4000-a000-000000000006', 'email', 'vikram.bhat.dev@dsce.edu.in'),
+    jsonb_build_object('sub', '00000000-0000-4000-a000-000000000006', 'email', 'vikram.bhat.dev@students.zoomies.test'),
     'email', now(), now(), now()
   );
   update public.profiles
@@ -218,7 +237,7 @@ begin
     '00000000-0000-4000-a000-000000000007',
     'authenticated',
     'authenticated',
-    'nisha.pillai.dev@dsce.edu.in',
+    'nisha.pillai.dev@students.zoomies.test',
     crypt('campus-ride', gen_salt('bf')),
     now(),
     '{"provider":"email","providers":["email"]}',
@@ -229,7 +248,7 @@ begin
   values (
     '00000000-0000-4000-a000-000000000007',
     '00000000-0000-4000-a000-000000000007',
-    jsonb_build_object('sub', '00000000-0000-4000-a000-000000000007', 'email', 'nisha.pillai.dev@dsce.edu.in'),
+    jsonb_build_object('sub', '00000000-0000-4000-a000-000000000007', 'email', 'nisha.pillai.dev@students.zoomies.test'),
     'email', now(), now(), now()
   );
   update public.profiles
@@ -250,7 +269,7 @@ begin
     '00000000-0000-4000-a000-000000000008',
     'authenticated',
     'authenticated',
-    'arjun.reddy.dev@dsce.edu.in',
+    'arjun.reddy.dev@students.zoomies.test',
     crypt('campus-ride', gen_salt('bf')),
     now(),
     '{"provider":"email","providers":["email"]}',
@@ -261,7 +280,7 @@ begin
   values (
     '00000000-0000-4000-a000-000000000008',
     '00000000-0000-4000-a000-000000000008',
-    jsonb_build_object('sub', '00000000-0000-4000-a000-000000000008', 'email', 'arjun.reddy.dev@dsce.edu.in'),
+    jsonb_build_object('sub', '00000000-0000-4000-a000-000000000008', 'email', 'arjun.reddy.dev@students.zoomies.test'),
     'email', now(), now(), now()
   );
   update public.profiles
@@ -282,7 +301,7 @@ begin
     '00000000-0000-4000-a000-000000000009',
     'authenticated',
     'authenticated',
-    'diya.nair.dev@dsce.edu.in',
+    'diya.nair.dev@students.zoomies.test',
     crypt('campus-ride', gen_salt('bf')),
     now(),
     '{"provider":"email","providers":["email"]}',
@@ -293,7 +312,7 @@ begin
   values (
     '00000000-0000-4000-a000-000000000009',
     '00000000-0000-4000-a000-000000000009',
-    jsonb_build_object('sub', '00000000-0000-4000-a000-000000000009', 'email', 'diya.nair.dev@dsce.edu.in'),
+    jsonb_build_object('sub', '00000000-0000-4000-a000-000000000009', 'email', 'diya.nair.dev@students.zoomies.test'),
     'email', now(), now(), now()
   );
   update public.profiles
@@ -314,7 +333,7 @@ begin
     '00000000-0000-4000-a000-000000000010',
     'authenticated',
     'authenticated',
-    'harsh.sharma.dev@dsce.edu.in',
+    'harsh.sharma.dev@students.zoomies.test',
     crypt('campus-ride', gen_salt('bf')),
     now(),
     '{"provider":"email","providers":["email"]}',
@@ -325,7 +344,7 @@ begin
   values (
     '00000000-0000-4000-a000-000000000010',
     '00000000-0000-4000-a000-000000000010',
-    jsonb_build_object('sub', '00000000-0000-4000-a000-000000000010', 'email', 'harsh.sharma.dev@dsce.edu.in'),
+    jsonb_build_object('sub', '00000000-0000-4000-a000-000000000010', 'email', 'harsh.sharma.dev@students.zoomies.test'),
     'email', now(), now(), now()
   );
   update public.profiles
@@ -346,7 +365,7 @@ begin
     '00000000-0000-4000-a000-000000000011',
     'authenticated',
     'authenticated',
-    'ishita.kulkarni.dev@dsce.edu.in',
+    'ishita.kulkarni.dev@students.zoomies.test',
     crypt('campus-ride', gen_salt('bf')),
     now(),
     '{"provider":"email","providers":["email"]}',
@@ -357,7 +376,7 @@ begin
   values (
     '00000000-0000-4000-a000-000000000011',
     '00000000-0000-4000-a000-000000000011',
-    jsonb_build_object('sub', '00000000-0000-4000-a000-000000000011', 'email', 'ishita.kulkarni.dev@dsce.edu.in'),
+    jsonb_build_object('sub', '00000000-0000-4000-a000-000000000011', 'email', 'ishita.kulkarni.dev@students.zoomies.test'),
     'email', now(), now(), now()
   );
   update public.profiles
@@ -378,7 +397,7 @@ begin
     '00000000-0000-4000-a000-000000000012',
     'authenticated',
     'authenticated',
-    'nikhil.gowda.dev@dsce.edu.in',
+    'nikhil.gowda.dev@students.zoomies.test',
     crypt('campus-ride', gen_salt('bf')),
     now(),
     '{"provider":"email","providers":["email"]}',
@@ -389,7 +408,7 @@ begin
   values (
     '00000000-0000-4000-a000-000000000012',
     '00000000-0000-4000-a000-000000000012',
-    jsonb_build_object('sub', '00000000-0000-4000-a000-000000000012', 'email', 'nikhil.gowda.dev@dsce.edu.in'),
+    jsonb_build_object('sub', '00000000-0000-4000-a000-000000000012', 'email', 'nikhil.gowda.dev@students.zoomies.test'),
     'email', now(), now(), now()
   );
   update public.profiles
@@ -410,18 +429,18 @@ begin
     '00000000-0000-4000-a000-000000000013',
     'authenticated',
     'authenticated',
-    'pooja.hegde.dev@dsce.edu.in',
+    'pooja.shenoy.dev@students.zoomies.test',
     crypt('campus-ride', gen_salt('bf')),
     now(),
     '{"provider":"email","providers":["email"]}',
-    jsonb_build_object('full_name', 'Pooja Hegde', 'college_id', v_college),
+    jsonb_build_object('full_name', 'Pooja Shenoy', 'college_id', v_college),
     now(), now(), '', '', '', ''
   );
   insert into auth.identities (provider_id, user_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
   values (
     '00000000-0000-4000-a000-000000000013',
     '00000000-0000-4000-a000-000000000013',
-    jsonb_build_object('sub', '00000000-0000-4000-a000-000000000013', 'email', 'pooja.hegde.dev@dsce.edu.in'),
+    jsonb_build_object('sub', '00000000-0000-4000-a000-000000000013', 'email', 'pooja.shenoy.dev@students.zoomies.test'),
     'email', now(), now(), now()
   );
   update public.profiles
@@ -442,7 +461,7 @@ begin
     '00000000-0000-4000-a000-000000000014',
     'authenticated',
     'authenticated',
-    'rahul.jain.dev@dsce.edu.in',
+    'rahul.jain.dev@students.zoomies.test',
     crypt('campus-ride', gen_salt('bf')),
     now(),
     '{"provider":"email","providers":["email"]}',
@@ -453,7 +472,7 @@ begin
   values (
     '00000000-0000-4000-a000-000000000014',
     '00000000-0000-4000-a000-000000000014',
-    jsonb_build_object('sub', '00000000-0000-4000-a000-000000000014', 'email', 'rahul.jain.dev@dsce.edu.in'),
+    jsonb_build_object('sub', '00000000-0000-4000-a000-000000000014', 'email', 'rahul.jain.dev@students.zoomies.test'),
     'email', now(), now(), now()
   );
   update public.profiles
@@ -474,7 +493,7 @@ begin
     '00000000-0000-4000-a000-000000000015',
     'authenticated',
     'authenticated',
-    'sana.qureshi.dev@dsce.edu.in',
+    'sana.qureshi.dev@students.zoomies.test',
     crypt('campus-ride', gen_salt('bf')),
     now(),
     '{"provider":"email","providers":["email"]}',
@@ -485,7 +504,7 @@ begin
   values (
     '00000000-0000-4000-a000-000000000015',
     '00000000-0000-4000-a000-000000000015',
-    jsonb_build_object('sub', '00000000-0000-4000-a000-000000000015', 'email', 'sana.qureshi.dev@dsce.edu.in'),
+    jsonb_build_object('sub', '00000000-0000-4000-a000-000000000015', 'email', 'sana.qureshi.dev@students.zoomies.test'),
     'email', now(), now(), now()
   );
   update public.profiles
@@ -506,7 +525,7 @@ begin
     '00000000-0000-4000-a000-000000000016',
     'authenticated',
     'authenticated',
-    'tarun.shetty.dev@dsce.edu.in',
+    'tarun.shetty.dev@students.zoomies.test',
     crypt('campus-ride', gen_salt('bf')),
     now(),
     '{"provider":"email","providers":["email"]}',
@@ -517,7 +536,7 @@ begin
   values (
     '00000000-0000-4000-a000-000000000016',
     '00000000-0000-4000-a000-000000000016',
-    jsonb_build_object('sub', '00000000-0000-4000-a000-000000000016', 'email', 'tarun.shetty.dev@dsce.edu.in'),
+    jsonb_build_object('sub', '00000000-0000-4000-a000-000000000016', 'email', 'tarun.shetty.dev@students.zoomies.test'),
     'email', now(), now(), now()
   );
   update public.profiles
@@ -538,7 +557,7 @@ begin
     '00000000-0000-4000-a000-000000000017',
     'authenticated',
     'authenticated',
-    'anika.bose.dev@dsce.edu.in',
+    'anika.bose.dev@students.zoomies.test',
     crypt('campus-ride', gen_salt('bf')),
     now(),
     '{"provider":"email","providers":["email"]}',
@@ -549,7 +568,7 @@ begin
   values (
     '00000000-0000-4000-a000-000000000017',
     '00000000-0000-4000-a000-000000000017',
-    jsonb_build_object('sub', '00000000-0000-4000-a000-000000000017', 'email', 'anika.bose.dev@dsce.edu.in'),
+    jsonb_build_object('sub', '00000000-0000-4000-a000-000000000017', 'email', 'anika.bose.dev@students.zoomies.test'),
     'email', now(), now(), now()
   );
   update public.profiles
@@ -570,18 +589,18 @@ begin
     '00000000-0000-4000-a000-000000000018',
     'authenticated',
     'authenticated',
-    'dev.patel.dev@dsce.edu.in',
+    'dev.kulkarni.dev@students.zoomies.test',
     crypt('campus-ride', gen_salt('bf')),
     now(),
     '{"provider":"email","providers":["email"]}',
-    jsonb_build_object('full_name', 'Dev Patel', 'college_id', v_college),
+    jsonb_build_object('full_name', 'Dev Kulkarni', 'college_id', v_college),
     now(), now(), '', '', '', ''
   );
   insert into auth.identities (provider_id, user_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
   values (
     '00000000-0000-4000-a000-000000000018',
     '00000000-0000-4000-a000-000000000018',
-    jsonb_build_object('sub', '00000000-0000-4000-a000-000000000018', 'email', 'dev.patel.dev@dsce.edu.in'),
+    jsonb_build_object('sub', '00000000-0000-4000-a000-000000000018', 'email', 'dev.kulkarni.dev@students.zoomies.test'),
     'email', now(), now(), now()
   );
   update public.profiles
@@ -602,7 +621,7 @@ begin
     '00000000-0000-4000-a000-000000000019',
     'authenticated',
     'authenticated',
-    'fatima.syed.dev@dsce.edu.in',
+    'fatima.syed.dev@students.zoomies.test',
     crypt('campus-ride', gen_salt('bf')),
     now(),
     '{"provider":"email","providers":["email"]}',
@@ -613,7 +632,7 @@ begin
   values (
     '00000000-0000-4000-a000-000000000019',
     '00000000-0000-4000-a000-000000000019',
-    jsonb_build_object('sub', '00000000-0000-4000-a000-000000000019', 'email', 'fatima.syed.dev@dsce.edu.in'),
+    jsonb_build_object('sub', '00000000-0000-4000-a000-000000000019', 'email', 'fatima.syed.dev@students.zoomies.test'),
     'email', now(), now(), now()
   );
   update public.profiles
@@ -634,7 +653,7 @@ begin
     '00000000-0000-4000-a000-000000000020',
     'authenticated',
     'authenticated',
-    'gautam.rao.dev@dsce.edu.in',
+    'gautam.rao.dev@students.zoomies.test',
     crypt('campus-ride', gen_salt('bf')),
     now(),
     '{"provider":"email","providers":["email"]}',
@@ -645,7 +664,7 @@ begin
   values (
     '00000000-0000-4000-a000-000000000020',
     '00000000-0000-4000-a000-000000000020',
-    jsonb_build_object('sub', '00000000-0000-4000-a000-000000000020', 'email', 'gautam.rao.dev@dsce.edu.in'),
+    jsonb_build_object('sub', '00000000-0000-4000-a000-000000000020', 'email', 'gautam.rao.dev@students.zoomies.test'),
     'email', now(), now(), now()
   );
   update public.profiles
@@ -666,7 +685,7 @@ begin
     '00000000-0000-4000-a000-000000000021',
     'authenticated',
     'authenticated',
-    'harini.das.dev@dsce.edu.in',
+    'harini.das.dev@students.zoomies.test',
     crypt('campus-ride', gen_salt('bf')),
     now(),
     '{"provider":"email","providers":["email"]}',
@@ -677,7 +696,7 @@ begin
   values (
     '00000000-0000-4000-a000-000000000021',
     '00000000-0000-4000-a000-000000000021',
-    jsonb_build_object('sub', '00000000-0000-4000-a000-000000000021', 'email', 'harini.das.dev@dsce.edu.in'),
+    jsonb_build_object('sub', '00000000-0000-4000-a000-000000000021', 'email', 'harini.das.dev@students.zoomies.test'),
     'email', now(), now(), now()
   );
   update public.profiles
@@ -698,7 +717,7 @@ begin
     '00000000-0000-4000-a000-000000000022',
     'authenticated',
     'authenticated',
-    'imran.ali.dev@dsce.edu.in',
+    'imran.ali.dev@students.zoomies.test',
     crypt('campus-ride', gen_salt('bf')),
     now(),
     '{"provider":"email","providers":["email"]}',
@@ -709,7 +728,7 @@ begin
   values (
     '00000000-0000-4000-a000-000000000022',
     '00000000-0000-4000-a000-000000000022',
-    jsonb_build_object('sub', '00000000-0000-4000-a000-000000000022', 'email', 'imran.ali.dev@dsce.edu.in'),
+    jsonb_build_object('sub', '00000000-0000-4000-a000-000000000022', 'email', 'imran.ali.dev@students.zoomies.test'),
     'email', now(), now(), now()
   );
   update public.profiles
@@ -730,7 +749,7 @@ begin
     '00000000-0000-4000-a000-000000000023',
     'authenticated',
     'authenticated',
-    'juhi.kapoor.dev@dsce.edu.in',
+    'juhi.kapoor.dev@students.zoomies.test',
     crypt('campus-ride', gen_salt('bf')),
     now(),
     '{"provider":"email","providers":["email"]}',
@@ -741,7 +760,7 @@ begin
   values (
     '00000000-0000-4000-a000-000000000023',
     '00000000-0000-4000-a000-000000000023',
-    jsonb_build_object('sub', '00000000-0000-4000-a000-000000000023', 'email', 'juhi.kapoor.dev@dsce.edu.in'),
+    jsonb_build_object('sub', '00000000-0000-4000-a000-000000000023', 'email', 'juhi.kapoor.dev@students.zoomies.test'),
     'email', now(), now(), now()
   );
   update public.profiles
@@ -762,7 +781,7 @@ begin
     '00000000-0000-4000-a000-000000000024',
     'authenticated',
     'authenticated',
-    'karan.malhotra.dev@dsce.edu.in',
+    'karan.malhotra.dev@students.zoomies.test',
     crypt('campus-ride', gen_salt('bf')),
     now(),
     '{"provider":"email","providers":["email"]}',
@@ -773,7 +792,7 @@ begin
   values (
     '00000000-0000-4000-a000-000000000024',
     '00000000-0000-4000-a000-000000000024',
-    jsonb_build_object('sub', '00000000-0000-4000-a000-000000000024', 'email', 'karan.malhotra.dev@dsce.edu.in'),
+    jsonb_build_object('sub', '00000000-0000-4000-a000-000000000024', 'email', 'karan.malhotra.dev@students.zoomies.test'),
     'email', now(), now(), now()
   );
   update public.profiles
@@ -794,7 +813,7 @@ begin
     '00000000-0000-4000-a000-000000000025',
     'authenticated',
     'authenticated',
-    'lavanya.urs.dev@dsce.edu.in',
+    'lavanya.urs.dev@students.zoomies.test',
     crypt('campus-ride', gen_salt('bf')),
     now(),
     '{"provider":"email","providers":["email"]}',
@@ -805,7 +824,7 @@ begin
   values (
     '00000000-0000-4000-a000-000000000025',
     '00000000-0000-4000-a000-000000000025',
-    jsonb_build_object('sub', '00000000-0000-4000-a000-000000000025', 'email', 'lavanya.urs.dev@dsce.edu.in'),
+    jsonb_build_object('sub', '00000000-0000-4000-a000-000000000025', 'email', 'lavanya.urs.dev@students.zoomies.test'),
     'email', now(), now(), now()
   );
   update public.profiles
@@ -826,7 +845,7 @@ begin
     '00000000-0000-4000-a000-000000000026',
     'authenticated',
     'authenticated',
-    'manav.chopra.dev@dsce.edu.in',
+    'manav.chopra.dev@students.zoomies.test',
     crypt('campus-ride', gen_salt('bf')),
     now(),
     '{"provider":"email","providers":["email"]}',
@@ -837,7 +856,7 @@ begin
   values (
     '00000000-0000-4000-a000-000000000026',
     '00000000-0000-4000-a000-000000000026',
-    jsonb_build_object('sub', '00000000-0000-4000-a000-000000000026', 'email', 'manav.chopra.dev@dsce.edu.in'),
+    jsonb_build_object('sub', '00000000-0000-4000-a000-000000000026', 'email', 'manav.chopra.dev@students.zoomies.test'),
     'email', now(), now(), now()
   );
   update public.profiles
@@ -858,7 +877,7 @@ begin
     '00000000-0000-4000-a000-000000000027',
     'authenticated',
     'authenticated',
-    'oviya.krishnan.dev@dsce.edu.in',
+    'oviya.krishnan.dev@students.zoomies.test',
     crypt('campus-ride', gen_salt('bf')),
     now(),
     '{"provider":"email","providers":["email"]}',
@@ -869,7 +888,7 @@ begin
   values (
     '00000000-0000-4000-a000-000000000027',
     '00000000-0000-4000-a000-000000000027',
-    jsonb_build_object('sub', '00000000-0000-4000-a000-000000000027', 'email', 'oviya.krishnan.dev@dsce.edu.in'),
+    jsonb_build_object('sub', '00000000-0000-4000-a000-000000000027', 'email', 'oviya.krishnan.dev@students.zoomies.test'),
     'email', now(), now(), now()
   );
   update public.profiles
@@ -890,7 +909,7 @@ begin
     '00000000-0000-4000-a000-000000000028',
     'authenticated',
     'authenticated',
-    'pranav.kamat.dev@dsce.edu.in',
+    'pranav.kamat.dev@students.zoomies.test',
     crypt('campus-ride', gen_salt('bf')),
     now(),
     '{"provider":"email","providers":["email"]}',
@@ -901,7 +920,7 @@ begin
   values (
     '00000000-0000-4000-a000-000000000028',
     '00000000-0000-4000-a000-000000000028',
-    jsonb_build_object('sub', '00000000-0000-4000-a000-000000000028', 'email', 'pranav.kamat.dev@dsce.edu.in'),
+    jsonb_build_object('sub', '00000000-0000-4000-a000-000000000028', 'email', 'pranav.kamat.dev@students.zoomies.test'),
     'email', now(), now(), now()
   );
   update public.profiles
@@ -922,7 +941,7 @@ begin
     '00000000-0000-4000-a000-000000000029',
     'authenticated',
     'authenticated',
-    'rhea.dsouza.dev@dsce.edu.in',
+    'rhea.dsouza.dev@students.zoomies.test',
     crypt('campus-ride', gen_salt('bf')),
     now(),
     '{"provider":"email","providers":["email"]}',
@@ -933,7 +952,7 @@ begin
   values (
     '00000000-0000-4000-a000-000000000029',
     '00000000-0000-4000-a000-000000000029',
-    jsonb_build_object('sub', '00000000-0000-4000-a000-000000000029', 'email', 'rhea.dsouza.dev@dsce.edu.in'),
+    jsonb_build_object('sub', '00000000-0000-4000-a000-000000000029', 'email', 'rhea.dsouza.dev@students.zoomies.test'),
     'email', now(), now(), now()
   );
   update public.profiles
@@ -954,7 +973,7 @@ begin
     '00000000-0000-4000-a000-000000000030',
     'authenticated',
     'authenticated',
-    'yash.oberoi.dev@dsce.edu.in',
+    'yash.oberoi.dev@students.zoomies.test',
     crypt('campus-ride', gen_salt('bf')),
     now(),
     '{"provider":"email","providers":["email"]}',
@@ -965,7 +984,7 @@ begin
   values (
     '00000000-0000-4000-a000-000000000030',
     '00000000-0000-4000-a000-000000000030',
-    jsonb_build_object('sub', '00000000-0000-4000-a000-000000000030', 'email', 'yash.oberoi.dev@dsce.edu.in'),
+    jsonb_build_object('sub', '00000000-0000-4000-a000-000000000030', 'email', 'yash.oberoi.dev@students.zoomies.test'),
     'email', now(), now(), now()
   );
   update public.profiles

@@ -2,7 +2,16 @@ import fs from 'node:fs';
 import pg from 'pg';
 
 const url = process.env.DATABASE_URL ?? 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
-const host = url.match(/@([^/:]+)/)?.[1] ?? '';
+
+function hostOf(value) {
+  try {
+    return new URL(value).hostname.replace(/^\[|\]$/g, '').toLowerCase();
+  } catch {
+    return '';
+  }
+}
+
+const host = hostOf(url);
 const local = host === 'localhost' || host === '127.0.0.1' || host === '::1';
 
 if (!local || /supabase\.co|wvcocqtfwdsljxclutjd/i.test(url)) {
@@ -14,6 +23,8 @@ const sql = fs.readFileSync(new URL('../supabase/seed.dev.sql', import.meta.url)
 const client = new pg.Client({ connectionString: url });
 await client.connect();
 try {
+  await client.query("select set_config('zoomies.local_seed', 'on', false)");
+  await client.query('set search_path to public, extensions');
   await client.query(sql);
 } finally {
   await client.end();

@@ -12,6 +12,8 @@ describe('auth helpers', () => {
     expect(isValidEmail('aanya.rao.dev@dsce.edu.in')).toBe(true);
     expect(isValidEmail('not-an-email')).toBe(false);
     expect(looksLikeLaunchCollegeEmail('aanya.rao.dev@dsce.edu.in')).toBe(true);
+    expect(looksLikeLaunchCollegeEmail('aanya.rao.dev@students.zoomies.test', true)).toBe(true);
+    expect(looksLikeLaunchCollegeEmail('aanya.rao.dev@students.zoomies.test', false)).toBe(false);
     expect(looksLikeLaunchCollegeEmail('aanya@gmail.com')).toBe(false);
   });
 

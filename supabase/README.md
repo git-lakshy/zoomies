@@ -32,7 +32,10 @@ The first migration is already applied on the hosted project. **Do not re-run it
 ```bash
 supabase start
 supabase db reset
+npm run seed:dev
 ```
+
+`db reset` loads `seed.sql` only. `seed.dev.sql` is local and runs through `npm run seed:dev`, which sets a session flag the file requires. Do not add it back to `sql_paths`, and do not use `--include-seed` against the hosted project.
 
 Hosted schema changes are a separate step the owner runs. New files belong in `migrations/`. The older hosted command, kept for that machine, is:
 

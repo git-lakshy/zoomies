@@ -55,6 +55,7 @@
     "lint": "expo lint",
     "test": "jest",
     "test:db": "node scripts/db-tests.mjs",
+    "seed:dev": "node scripts/seed-dev.mjs",
     "format": "prettier --write ."
   },
   "private": true
