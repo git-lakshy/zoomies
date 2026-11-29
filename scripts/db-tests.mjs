@@ -1,6 +1,8 @@
 import fs from 'node:fs';
 import pg from 'pg';
 
+const { PLACE_RULES, placesInsertValues } = await import('../src/constants/places.ts');
+
 const url = process.env.DATABASE_URL ?? 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
 
 function hostOf(value) {
@@ -28,7 +30,24 @@ const ids = {
   outsider: '00000000-0000-4000-f000-000000000004',
 };
 
+const migrationSql = fs.readFileSync(
+  new URL('../supabase/migrations/0004_places.sql', import.meta.url),
+  'utf8',
+);
 const failures = [];
+check(
+  'the client place list matches the migration',
+  migrationSql.includes(placesInsertValues()) &&
+    migrationSql.includes(`char_length(q) < ${PLACE_RULES.minQueryLength}`) &&
+    migrationSql.includes(
+      `char_length(public.fold_place(candidate)) >= ${PLACE_RULES.minCandidateLength}`,
+    ) &&
+    migrationSql.includes(`char_length(q)) <= ${PLACE_RULES.maxLengthGap}`) &&
+    migrationSql.includes(`score >= ${PLACE_RULES.minScore}`) &&
+    migrationSql.includes(`left(word, ${PLACE_RULES.prefix})`) &&
+    migrationSql.includes(`extensions.similarity(word, other) >= ${PLACE_RULES.minScore}`) &&
+    PLACE_RULES.skip.every((word) => migrationSql.includes(`'${word}'`)),
+);
 
 function check(name, condition, detail = '') {
   if (!condition) failures.push(`${name}${detail ? `: ${detail}` : ''}`);
@@ -587,6 +606,43 @@ for (const [query, id] of placeCases) {
   const row = await admin('select public.resolve_place($1) as id', [query]);
   check(`place ${query}`, row.rows[0].id === id, String(row.rows[0].id));
 }
+const unresolved = ['Airport Road', 'hotel', 'college road'];
+for (const query of unresolved) {
+  const row = await admin('select public.resolve_place($1) as id', [query]);
+  check(`place ${query} stays unresolved`, row.rows[0].id == null, String(row.rows[0].id));
+}
+const hostelGate = await admin(`select public.resolve_place('DSCE hostel gate') as id`);
+check('place DSCE hostel gate', hostelGate.rows[0].id === 'hostel', String(hostelGate.rows[0].id));
+const placePriv = await admin(`
+  select
+    has_table_privilege('anon', 'public.places', 'insert') as anon_insert,
+    has_table_privilege('anon', 'public.places', 'truncate') as anon_truncate,
+    has_table_privilege('authenticated', 'public.places', 'update') as auth_update,
+    has_table_privilege('authenticated', 'public.places', 'delete') as auth_delete,
+    has_table_privilege('authenticated', 'public.places', 'truncate') as auth_truncate,
+    has_table_privilege('authenticated', 'public.places', 'select') as auth_select
+`);
+check(
+  'places rejects writes from anon and authenticated',
+  placePriv.rows[0].anon_insert === false &&
+    placePriv.rows[0].anon_truncate === false &&
+    placePriv.rows[0].auth_update === false &&
+    placePriv.rows[0].auth_delete === false &&
+    placePriv.rows[0].auth_truncate === false &&
+    placePriv.rows[0].auth_select === true,
+  JSON.stringify(placePriv.rows[0]),
+);
+const extSchema = await admin(`
+  select e.extname, n.nspname
+  from pg_extension e
+  join pg_namespace n on n.oid = e.extnamespace
+  where e.extname in ('pg_trgm', 'unaccent')
+`);
+check(
+  'pg_trgm and unaccent live in extensions',
+  extSchema.rows.length === 2 && extSchema.rows.every((row) => row.nspname === 'extensions'),
+  extSchema.rows.map((row) => `${row.extname}:${row.nspname}`).join(','),
+);
 const airportRide = await publish(ids.riderA, 'Kempegowda Airport T1');
 const otherRide = await publish(ids.riderA, 'Jayanagar 4th Block');
 const seeker = await withUser(ids.riderB);
@@ -605,6 +661,83 @@ check(
   'an unrelated stop stays out of an airport search',
   !found.rows.some((row) => row.id === otherRide),
 );
+const storedPlace = await admin(
+  `select origin_place, destination_place from public.travel_listings where id = $1`,
+  [airportRide],
+);
+check(
+  'a listing stores the resolved places',
+  storedPlace.rows[0]?.origin_place === 'dsce' && storedPlace.rows[0]?.destination_place === 'airport',
+  JSON.stringify(storedPlace.rows[0]),
+);
+const roadSearch = await withUser(ids.riderB);
+const roadRows = await roadSearch.query(
+  `select search_listings->>'id' as id
+   from public.search_listings('college', 'Airport Road', $1::date, 7, 'ANY', 1, 'ANY', null, 10, 0)`,
+  [date],
+);
+await finish(roadSearch, false);
+check(
+  'Airport Road does not return the airport ride',
+  !roadRows.rows.some((row) => row.id === airportRide),
+  roadRows.rows.map((row) => row.id).join(','),
+);
+
+const extProbeName = 'zoomies_ext_probe';
+const extProbeUrl = new URL(url);
+extProbeUrl.pathname = `/${extProbeName}`;
+await admin(`drop database if exists ${extProbeName} with (force)`);
+await admin(`create database ${extProbeName} template template0`);
+const extProbe = new pg.Client({ connectionString: extProbeUrl.toString() });
+let extProbeOpen = false;
+try {
+  await extProbe.connect();
+  extProbeOpen = true;
+  await extProbe.query(`
+    create schema extensions;
+    create extension pg_trgm with schema extensions;
+    create extension unaccent with schema extensions;
+    create schema auth;
+    create table auth.users (
+      id uuid primary key,
+      email text,
+      email_confirmed_at timestamptz,
+      raw_user_meta_data jsonb
+    );
+    create function auth.uid() returns uuid language sql stable as $$ select null::uuid $$;
+  `);
+  for (const file of [
+    '0001_core_schema.sql',
+    '0002_board_schema.sql',
+    '0003_board_functions.sql',
+    '0004_places.sql',
+  ]) {
+    await extProbe.query(
+      fs.readFileSync(new URL(`../supabase/migrations/${file}`, import.meta.url), 'utf8'),
+    );
+  }
+  const where = await extProbe.query(`
+    select e.extname, n.nspname
+    from pg_extension e
+    join pg_namespace n on n.oid = e.extnamespace
+    where e.extname in ('pg_trgm', 'unaccent')
+  `);
+  const resolved = await extProbe.query(`select public.resolve_place('airprot') as id`);
+  check(
+    'migrations run when extensions already live in the extensions schema',
+    where.rows.length === 2 &&
+      where.rows.every((row) => row.nspname === 'extensions') &&
+      resolved.rows[0].id === 'airport',
+    `${where.rows.map((row) => row.nspname).join(',')} ${resolved.rows[0]?.id}`,
+  );
+} catch (error) {
+  failures.push(
+    `migrations run when extensions already live in the extensions schema: ${error instanceof Error ? error.message : error}`,
+  );
+} finally {
+  if (extProbeOpen) await extProbe.end();
+  await admin(`drop database if exists ${extProbeName} with (force)`);
+}
 
 if (failures.length > 0) {
   console.error(failures.map((item) => `FAIL ${item}`).join('\n'));

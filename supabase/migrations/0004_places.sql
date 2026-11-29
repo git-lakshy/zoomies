@@ -1,16 +1,19 @@
 -- Canonical campus places, aliases, and typo-tolerant matching.
 
-create extension if not exists pg_trgm;
-create extension if not exists unaccent;
+create schema if not exists extensions;
+
+create extension if not exists pg_trgm with schema extensions;
+create extension if not exists unaccent with schema extensions;
 
 create or replace function public.fold_place(p text)
 returns text
 language sql
 stable
+set search_path = public, extensions
 as $$
   select trim(
     regexp_replace(
-      lower(public.unaccent(coalesce(p, ''))),
+      lower(extensions.unaccent(coalesce(p, ''))),
       '[^a-z0-9]+',
       ' ',
       'g'
@@ -40,7 +43,15 @@ values
       'dsce library'
     ]
   ),
-  ('hostel', 'DSCE Hostel', array['hostel', 'dsce hostel', 'the hostel']),
+  (
+    'hostel',
+    'DSCE Hostel',
+    array[
+      'hostel',
+      'dsce hostel',
+      'the hostel'
+    ]
+  ),
   (
     'airport',
     'Kempegowda International Airport',
@@ -75,15 +86,40 @@ values
   (
     'yeshwantpur',
     'Yeshwantpur',
-    array['yeshwantpur', 'yeshwanthpur', 'ypr', 'yesvantpur', 'yeshwanthpur junction']
+    array[
+      'yeshwantpur',
+      'yeshwanthpur',
+      'ypr',
+      'yesvantpur',
+      'yeshwanthpur junction'
+    ]
   ),
-  ('kr-puram', 'KR Puram', array['kr puram', 'k r puram', 'krpuram']),
+  (
+    'kr-puram',
+    'KR Puram',
+    array[
+      'kr puram',
+      'k r puram',
+      'krpuram'
+    ]
+  ),
   (
     'kumaraswamy',
     'Kumaraswamy Layout metro',
-    array['kumaraswamy', 'kumaraswamy layout', 'kumaraswamy layout metro']
+    array[
+      'kumaraswamy',
+      'kumaraswamy layout',
+      'kumaraswamy layout metro'
+    ]
   ),
-  ('banashankari', 'Banashankari', array['banashankari', 'bsk'])
+  (
+    'banashankari',
+    'Banashankari',
+    array[
+      'banashankari',
+      'bsk'
+    ]
+  )
 on conflict (id) do update
 set name = excluded.name,
     aliases = excluded.aliases;
@@ -95,52 +131,107 @@ create policy places_read on public.places
   for select to authenticated
   using (true);
 
-create or replace function public.resolve_place(p text)
-returns text
+create or replace function public.place_words_align(p_query text, p_candidate text)
+returns boolean
 language sql
 stable
+set search_path = public, extensions
 as $$
-  with folded as (
-    select public.fold_place(p) as q
-  ),
-  scored as (
+  select coalesce(bool_and(ok), false)
+  from (
+    select exists (
+      select 1
+      from unnest(string_to_array(p_candidate, ' ')) as other
+      where other <> ''
+        and left(word, 3) = left(other, 3)
+        and char_length(word) >= 3
+        and char_length(other) >= 3
+        and extensions.similarity(word, other) >= 0.3
+    ) as ok
+    from unnest(string_to_array(p_query, ' ')) as word
+    where word <> ''
+  ) checks;
+$$;
+
+create or replace function public.resolve_place(p text)
+returns text
+language plpgsql
+stable
+set search_path = public, extensions
+as $$
+declare
+  q text := public.fold_place(p);
+  found text;
+begin
+  if q = '' then
+    return null;
+  end if;
+
+  select pl.id into found
+  from public.places pl
+  where public.fold_place(pl.name) = q
+     or exists (
+       select 1
+       from unnest(pl.aliases) alias
+       where public.fold_place(alias) = q
+     )
+  order by pl.id
+  limit 1;
+  if found is not null then
+    return found;
+  end if;
+
+  select hits.id into found
+  from (
+    select pl.id, char_length(public.fold_place(candidate)) as len
+    from public.places pl
+    cross join lateral (
+      select pl.name as candidate
+      union all
+      select alias from unnest(pl.aliases) alias
+    ) options
+    where position(' ' in public.fold_place(candidate)) > 0
+      and position(' ' || public.fold_place(candidate) || ' ' in ' ' || q || ' ') > 0
+  ) hits
+  order by hits.len desc, hits.id
+  limit 1;
+  if found is not null then
+    return found;
+  end if;
+
+  if char_length(q) < 5 then
+    return null;
+  end if;
+
+  select scored.id into found
+  from (
     select
       pl.id,
-      case
-        when public.fold_place(pl.name) = folded.q then 1
-        when exists (
-          select 1
-          from unnest(pl.aliases) alias
-          where public.fold_place(alias) = folded.q
-        ) then 0.99
-        when char_length(folded.q) < 5 then 0
-        else (
-          select coalesce(max(similarity(public.fold_place(candidate), folded.q)), 0)
-          from (
-            select pl.name as candidate
-            union all
-            select alias from unnest(pl.aliases) alias
-          ) options
-          where char_length(public.fold_place(candidate)) >= 6
-            and public.fold_place(candidate) not in ('college', 'campus')
-            and abs(char_length(public.fold_place(candidate)) - char_length(folded.q)) <= 3
-        )
-      end as score
+      extensions.similarity(public.fold_place(candidate), q) as score
     from public.places pl
-    cross join folded
-    where folded.q <> ''
-  )
-  select id
-  from scored
+    cross join lateral (
+      select pl.name as candidate
+      union all
+      select alias from unnest(pl.aliases) alias
+    ) options
+    where char_length(public.fold_place(candidate)) >= 6
+      and public.fold_place(candidate) not in ('college', 'campus')
+      and abs(char_length(public.fold_place(candidate)) - char_length(q)) <= 3
+      and public.place_words_align(q, public.fold_place(candidate))
+  ) scored
   where score >= 0.3
   order by score desc, id
   limit 1;
+
+  return found;
+end;
 $$;
 
 create or replace function public.place_match(p_query text, p_target text)
 returns text
 language plpgsql
 stable
+set search_path = public, extensions
 as $$
 declare
   q text := public.fold_place(p_query);
@@ -154,15 +245,46 @@ begin
   if q_place is not null and q_place = t_place then
     return 'exact';
   end if;
-  if q = t or position(q in t) > 0 or position(t in q) > 0 then
+  if q = t or position(q in t) > 0 then
     return 'exact';
   end if;
-  if similarity(q, t) >= 0.45 then
+  if public.place_words_align(q, t) and extensions.similarity(q, t) >= 0.45 then
     return 'partial';
   end if;
   return 'none';
 end;
 $$;
+
+alter table public.travel_listings
+  add column if not exists origin_place text references public.places (id) on delete set null,
+  add column if not exists destination_place text references public.places (id) on delete set null;
+
+create or replace function public.set_listing_places()
+returns trigger
+language plpgsql
+set search_path = public, extensions
+as $$
+begin
+  new.origin_place := public.resolve_place(new.origin_label);
+  new.destination_place := public.resolve_place(new.destination_label);
+  return new;
+end;
+$$;
+
+drop trigger if exists listing_places on public.travel_listings;
+create trigger listing_places
+  before insert or update of origin_label, destination_label
+  on public.travel_listings
+  for each row execute function public.set_listing_places();
+
+update public.travel_listings
+set origin_label = origin_label
+where origin_place is null or destination_place is null;
+
+create index if not exists travel_listings_origin_place_idx
+  on public.travel_listings (origin_place);
+create index if not exists travel_listings_destination_place_idx
+  on public.travel_listings (destination_place);
 
 create or replace function public.browse_listings(
   p_sort text,
@@ -177,11 +299,12 @@ create or replace function public.browse_listings(
 returns setof jsonb
 language plpgsql
 security definer
-set search_path = public
+set search_path = public, extensions
 as $$
 declare
   v_uid uuid;
   needle text := trim(coalesce(p_query, ''));
+  folded text := public.fold_place(needle);
   sort_key text := coalesce(p_sort, 'HOT');
   wanted text := public.resolve_place(needle);
 begin
@@ -208,8 +331,26 @@ begin
     and (coalesce(p_type, 'ALL') = 'ALL' or l.listing_type::text = p_type)
     and (
       needle = ''
-      or public.place_match(needle, l.origin_label) <> 'none'
-      or public.place_match(needle, l.destination_label) <> 'none'
+      or (
+        wanted is not null
+        and (l.origin_place = wanted or l.destination_place = wanted)
+      )
+      or (
+        wanted is null
+        and folded <> ''
+        and (
+          position(folded in public.fold_place(l.origin_label)) > 0
+          or position(folded in public.fold_place(l.destination_label)) > 0
+          or (
+            public.place_words_align(folded, public.fold_place(l.origin_label))
+            and extensions.similarity(folded, public.fold_place(l.origin_label)) >= 0.45
+          )
+          or (
+            public.place_words_align(folded, public.fold_place(l.destination_label))
+            and extensions.similarity(folded, public.fold_place(l.destination_label)) >= 0.45
+          )
+        )
+      )
     )
     and (
       sort_key not in ('NEW', 'LEAVING')
@@ -249,7 +390,7 @@ begin
   order by
     case
       when wanted is not null
-        and wanted in (public.resolve_place(l.origin_label), public.resolve_place(l.destination_label))
+        and (l.origin_place = wanted or l.destination_place = wanted)
       then 0
       else 1
     end,
@@ -264,5 +405,7 @@ end;
 $$;
 
 grant select on public.places to authenticated;
+revoke insert, update, delete, truncate on public.places from anon, authenticated;
 grant execute on function public.resolve_place(text) to authenticated;
 grant execute on function public.fold_place(text) to authenticated;
+grant execute on function public.place_words_align(text, text) to authenticated;

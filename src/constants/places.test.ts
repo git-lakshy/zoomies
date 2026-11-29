@@ -37,4 +37,13 @@ describe('campus places', () => {
     expect(suggestPlaces('airprot').map((place) => place.id)).toContain('airport');
     expect(suggestPlaces('dayanand sagr').map((place) => place.id)).toContain('dsce');
   });
+
+  it('does not treat a nearby name as the campus stop', () => {
+    expect(resolvePlace('Airport Road')).toBeNull();
+    expect(resolvePlace('hotel')).toBeNull();
+    expect(resolvePlace('college road')).toBeNull();
+    expect(resolvePlace('DSCE hostel gate')).toBe('hostel');
+    expect(suggestPlaces('Airport Road').map((place) => place.id)).not.toContain('airport');
+    expect(suggestPlaces('DSCE hostel gate')[0]?.id).toBe('hostel');
+  });
 });

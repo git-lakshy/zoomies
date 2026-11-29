@@ -1,10 +1,17 @@
-import Fuse from 'fuse.js';
-
 export interface CampusPlace {
   id: string;
   name: string;
   aliases: string[];
 }
+
+export const PLACE_RULES = {
+  minScore: 0.3,
+  minQueryLength: 5,
+  minCandidateLength: 6,
+  maxLengthGap: 3,
+  prefix: 3,
+  skip: ['college', 'campus'],
+} as const;
 
 export const PLACES: CampusPlace[] = [
   {
@@ -79,7 +86,7 @@ export const PLACES: CampusPlace[] = [
   },
 ];
 
-const FUZZY_SKIP = new Set(['college', 'campus', 'kia', 'blr', 'ksr', 'ypr', 'bsk']);
+const skip = new Set<string>(PLACE_RULES.skip);
 
 export function foldPlace(value: string): string {
   return value
@@ -91,15 +98,18 @@ export function foldPlace(value: string): string {
 }
 
 function trigrams(value: string): Set<string> {
-  const padded = `  ${value} `;
   const grams = new Set<string>();
-  for (let index = 0; index < padded.length - 2; index += 1) {
-    grams.add(padded.slice(index, index + 3));
+  for (const word of value.split(' ')) {
+    if (!word) continue;
+    const padded = `  ${word} `;
+    for (let index = 0; index < padded.length - 2; index += 1) {
+      grams.add(padded.slice(index, index + 3));
+    }
   }
   return grams;
 }
 
-function similarity(left: string, right: string): number {
+export function placeSimilarity(left: string, right: string): number {
   if (!left || !right) return 0;
   if (left === right) return 1;
   const a = trigrams(left);
@@ -108,48 +118,66 @@ function similarity(left: string, right: string): number {
   for (const gram of a) {
     if (b.has(gram)) shared += 1;
   }
-  return (2 * shared) / (a.size + b.size);
+  const union = a.size + b.size - shared;
+  return union === 0 ? 0 : shared / union;
 }
 
-function closeEnough(query: string, candidate: string): boolean {
-  if (candidate.length < 6 || FUZZY_SKIP.has(candidate)) return false;
-  const gap = Math.abs(candidate.length - query.length);
-  if (gap > 3) return false;
-  return similarity(query, candidate) >= 0.3;
+function wordsAlign(query: string, candidate: string): boolean {
+  const queryWords = query.split(' ').filter(Boolean);
+  const candidateWords = candidate.split(' ').filter(Boolean);
+  return queryWords.every((word) =>
+    candidateWords.some(
+      (other) =>
+        word.length >= PLACE_RULES.prefix &&
+        other.length >= PLACE_RULES.prefix &&
+        word.slice(0, PLACE_RULES.prefix) === other.slice(0, PLACE_RULES.prefix) &&
+        placeSimilarity(word, other) >= PLACE_RULES.minScore,
+    ),
+  );
+}
+
+function phrases(place: CampusPlace): string[] {
+  return [place.name, ...place.aliases].map(foldPlace);
 }
 
 export function resolvePlace(query: string): string | null {
   const folded = foldPlace(query);
   if (!folded) return null;
+
   for (const place of PLACES) {
-    if (foldPlace(place.name) === folded) return place.id;
-    if (place.aliases.some((alias) => foldPlace(alias) === folded)) return place.id;
+    if (phrases(place).some((phrase) => phrase === folded)) return place.id;
   }
-  if (folded.length < 5) return null;
+
+  let contained: { id: string; length: number } | null = null;
+  const haystack = ` ${folded} `;
+  for (const place of PLACES) {
+    for (const phrase of phrases(place)) {
+      if (!phrase.includes(' ')) continue;
+      if (!haystack.includes(` ${phrase} `)) continue;
+      const longer = !contained || phrase.length > contained.length;
+      const sameLength = contained != null && phrase.length === contained.length && place.id < contained.id;
+      if (longer || sameLength) contained = { id: place.id, length: phrase.length };
+    }
+  }
+  if (contained) return contained.id;
+
+  if (folded.length < PLACE_RULES.minQueryLength) return null;
+
   let best: { id: string; score: number } | null = null;
   for (const place of PLACES) {
-    const candidates = [place.name, ...place.aliases].map(foldPlace);
-    for (const candidate of candidates) {
-      if (!closeEnough(folded, candidate)) continue;
-      const score = similarity(folded, candidate);
-      if (!best || score > best.score) best = { id: place.id, score };
+    for (const phrase of phrases(place)) {
+      if (phrase.length < PLACE_RULES.minCandidateLength || skip.has(phrase)) continue;
+      if (Math.abs(phrase.length - folded.length) > PLACE_RULES.maxLengthGap) continue;
+      if (!wordsAlign(folded, phrase)) continue;
+      const score = placeSimilarity(folded, phrase);
+      if (score < PLACE_RULES.minScore) continue;
+      if (!best || score > best.score || (score === best.score && place.id < best.id)) {
+        best = { id: place.id, score };
+      }
     }
   }
   return best?.id ?? null;
 }
-
-const fuse = new Fuse(
-  PLACES.flatMap((place) =>
-    [place.name, ...place.aliases].map((text) => ({ id: place.id, text })),
-  ),
-  {
-    keys: ['text'],
-    threshold: 0.42,
-    ignoreLocation: true,
-    includeScore: true,
-    minMatchCharLength: 2,
-  },
-);
 
 export function suggestPlaces(query: string, limit = 6): CampusPlace[] {
   const folded = foldPlace(query);
@@ -164,6 +192,23 @@ export function suggestPlaces(query: string, limit = 6): CampusPlace[] {
     out.push(place);
   };
   push(resolvePlace(query));
-  for (const hit of fuse.search(query)) push(hit.item.id);
+  for (const place of PLACES) {
+    if (phrases(place).some((phrase) => phrase.startsWith(folded) && phrase !== folded)) {
+      push(place.id);
+    }
+  }
   return out;
+}
+
+function sqlString(value: string): string {
+  return `'${value.replace(/'/g, "''")}'`;
+}
+
+export function placesInsertValues(places: CampusPlace[] = PLACES): string {
+  return places
+    .map((place) => {
+      const aliases = place.aliases.map((alias) => `      ${sqlString(alias)}`).join(',\n');
+      return `  (\n    ${sqlString(place.id)},\n    ${sqlString(place.name)},\n    array[\n${aliases}\n    ]\n  )`;
+    })
+    .join(',\n');
 }
