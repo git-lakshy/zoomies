@@ -103,7 +103,7 @@ npm run seed:dev
 npm run test:db
 ```
 
-`supabase start` prints a local anon key. Put it in `.env.local` with the local API URL (`http://127.0.0.1:54321`). Do not point this app at the hosted project from a development checkout, and do not run `supabase db push` against it. `db reset` loads `seed.sql` only.
+`supabase start` prints a local anon key. Put it in `.env.local` with the local API URL (`http://127.0.0.1:54321`). Do not point this checkout at the hosted project. `db reset` loads `seed.sql` only.
 
 `npm run seed:dev` loads invented students, listings, requests, chats and notifications into the local database. It refuses any URL that is not localhost. Every local account uses the password `campus-ride` on `@students.zoomies.test`. Examples:
 

@@ -27,7 +27,7 @@ service-role key is never used in the app.
 
 ## Applying changes
 
-The first migration is already applied on the hosted project. **Do not re-run it, and do not `db push` from this checkout.** Local work uses:
+The first migration is already applied on the hosted project. Do not publish this checkout's migrations there. Local work uses:
 
 ```bash
 supabase start
@@ -37,14 +37,7 @@ npm run seed:dev
 
 `db reset` loads `seed.sql` only. `seed.dev.sql` is local and runs through `npm run seed:dev`, which sets a session flag the file requires. Do not add it back to `sql_paths`, and do not use `--include-seed` against the hosted project.
 
-Hosted schema changes are a separate step the owner runs. New files belong in `migrations/`. The older hosted command, kept for that machine, is:
-
-```powershell
-# Run from C:\dev\zoomies
-npx supabase login
-npx supabase link --project-ref wvcocqtfwdsljxclutjd
-npx supabase db push
-```
+Hosted schema changes are a separate step the owner runs on their own machine. New files belong in `migrations/`. This checkout does not publish them.
 
 Never edit an applied migration; add a new one instead. Changing Auth or SMTP
 settings needs the owner's approval.
