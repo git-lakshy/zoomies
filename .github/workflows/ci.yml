@@ -21,6 +21,9 @@ jobs:
         with:
           version: 3.4.0
       - run: supabase start
+      - run: npm run seed:dev
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
       - run: npm run test:db
         env:
           DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
