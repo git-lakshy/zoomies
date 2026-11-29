@@ -32,7 +32,7 @@ import {
   MOCK_NOTICE,
   unreadNotificationCount,
 } from '@/data/mock';
-import { countLabel, firstName, formatLongDate } from '@/lib/format';
+import { countLabel, firstName, formatLongDate, formatMoney } from '@/lib/format';
 import { groupNotes } from '@/lib/notes';
 import type { ListingRecord } from '@/lib/map';
 import {
@@ -41,6 +41,7 @@ import {
   loadMyRequests,
   loadNotifications,
   loadOwnedListings,
+  loadInbox,
   loadStudents,
   respondToRequest,
   suggestMatches,
@@ -129,7 +130,6 @@ function LiveHome() {
       `${a.departureDate}${a.departureTime}`.localeCompare(`${b.departureDate}${b.departureTime}`),
     );
   const next = upcoming[0];
-  const otherRides = upcoming.filter((listing) => listing.id !== next?.id);
   const unread = notes.filter((note) => !note.readAt).length;
   const latest = groupNotes(notes).slice(0, 4);
 
@@ -151,36 +151,39 @@ function LiveHome() {
       {!loading && !error ? (
         <>
           <View style={styles.section}>
-            <SectionHeader title="Next ride" />
             {next ? (
-              <RideRow
+              <NextRide
                 listing={next}
-                detail={next.creatorId === profile?.id ? 'Hosting' : 'You have a seat'}
-                onPress={() => router.push({ pathname: '/listing/[id]', params: { id: next.id } })}
+                hosting={next.creatorId === profile?.id}
+                onDetails={() => router.push({ pathname: '/listing/[id]', params: { id: next.id } })}
+                onChat={async () => {
+                  const threads = await loadInbox().catch(() => []);
+                  const match = threads.find((thread) => thread.listingId === next.id);
+                  if (match) {
+                    router.push({ pathname: '/thread/[id]', params: { id: match.id } });
+                    return;
+                  }
+                  router.push('/(tabs)/inbox');
+                }}
               />
             ) : (
-              <Text variant="bodySm" color="muted">
-                No ride on the calendar.
-              </Text>
+              <EmptyState
+                title="No ride coming up"
+                message="Offer a seat when you have one."
+                actionLabel="Offer seats"
+                onAction={() => router.push('/offer-ride')}
+              />
             )}
           </View>
           <View style={styles.section}>
             <SectionHeader title="Needs you" />
             {requests.length === 0 ? (
-              <Text variant="bodySm" color="muted">
-                No open requests.
-              </Text>
+              <EmptyState title="No open requests" message="New asks for your seats show up here." />
             ) : (
               requests.map((request) => {
                 const listing = owned.find((item) => item.id === request.listingId);
                 const person = people[request.requesterId];
                 const who = person?.fullName ?? 'A student';
-                const about = [
-                  person?.course,
-                  person?.year != null ? `Year ${person.year}` : null,
-                ]
-                  .filter(Boolean)
-                  .join(' · ');
                 return (
                   <View key={request.id} style={styles.note}>
                     <Pressable
@@ -188,24 +191,27 @@ function LiveHome() {
                       onPress={() =>
                         router.push({ pathname: '/listing/[id]', params: { id: request.listingId } })
                       }
+                      style={styles.person}
                     >
-                      <Text variant="label">
-                        {who} asked for {countLabel(request.passengerCount, 'seat')}
-                      </Text>
-                      {about ? (
-                        <Text variant="caption" color="muted">
-                          {about}
+                      <Avatar name={who} size={40} uri={person?.avatarUrl} />
+                      <View style={styles.personCopy}>
+                        <Text variant="label" numberOfLines={1}>
+                          {[who, person?.course, person?.year != null ? `Yr ${person.year}` : null]
+                            .filter(Boolean)
+                            .join(' · ')}
                         </Text>
-                      ) : null}
-                      <Text variant="bodySm" color="secondary">
-                        {listing ? `${listing.origin} → ${listing.destination}` : 'Your ride'}
-                      </Text>
+                        <Text variant="bodySm" color="secondary">
+                          Asked for {countLabel(request.passengerCount, 'seat')}
+                          {listing ? ` · ${listing.origin} → ${listing.destination}` : ''}
+                        </Text>
+                      </View>
                     </Pressable>
                     <View style={styles.requestActions}>
                       <Button
                         label="Decline"
                         variant="secondary"
-                        size="sm"
+                        size="compact"
+                        hitSlop={spacing[1]}
                         loading={busy === request.id && declineId === request.id}
                         disabled={busy != null}
                         onPress={() => {
@@ -216,7 +222,9 @@ function LiveHome() {
                       />
                       <Button
                         label="Accept"
-                        size="sm"
+                        variant="ink"
+                        size="compact"
+                        hitSlop={spacing[1]}
                         loading={busy === request.id && declineId == null}
                         disabled={busy != null}
                         onPress={() => decide(request.id, true)}
@@ -247,7 +255,7 @@ function LiveHome() {
                     ? `Nothing else is posted on ${next.origin} to ${next.destination}.`
                     : 'Post a ride and matches for that route show up here.'
                 }
-                actionLabel={next ? 'Offer this route' : 'Offer a ride'}
+                actionLabel="Save a route"
                 onAction={() =>
                   router.push({
                     pathname: '/offer-ride',
@@ -266,29 +274,6 @@ function LiveHome() {
                   score={row.score}
                   onPress={() =>
                     router.push({ pathname: '/listing/[id]', params: { id: row.listing.id } })
-                  }
-                />
-              ))
-            )}
-          </View>
-          <View style={styles.section}>
-            <SectionHeader
-              title="Your rides"
-              actionLabel="My rides"
-              onAction={() => router.push('/(tabs)/my-rides')}
-            />
-            {otherRides.length === 0 ? (
-              <Text variant="bodySm" color="secondary">
-                {next ? 'That ride is the only one coming up.' : 'Nothing else booked.'}
-              </Text>
-            ) : (
-              otherRides.slice(0, 3).map((listing) => (
-                <RideRow
-                  key={listing.id}
-                  listing={listing}
-                  detail={listing.creatorId === profile?.id ? 'Hosting' : 'Joined'}
-                  onPress={() =>
-                    router.push({ pathname: '/listing/[id]', params: { id: listing.id } })
                   }
                 />
               ))
@@ -434,25 +419,15 @@ function Header({
 function Actions({ disabled = false }: { disabled?: boolean }) {
   const router = useRouter();
   const pair = [
-    {
-      label: 'Offer',
-      hint: 'Spare seats',
-      href: '/offer-ride' as const,
-      icon: 'car-sport-outline' as const,
-    },
-    {
-      label: 'Need a seat',
-      hint: 'Not booked yet',
-      href: '/looking-for-ride' as const,
-      icon: 'people-outline' as const,
-    },
+    { label: 'Offer seats', href: '/offer-ride' as const },
+    { label: 'Need a seat', href: '/looking-for-ride' as const },
   ];
   return (
     <View style={styles.actions}>
       <Pressable
         disabled={disabled}
         accessibilityRole="button"
-        accessibilityLabel="Find a ride"
+        accessibilityLabel="Where to?"
         onPress={() => router.push('/find-ride')}
         style={({ pressed }) => [
           styles.find,
@@ -460,30 +435,66 @@ function Actions({ disabled = false }: { disabled?: boolean }) {
         ]}
       >
         <Ionicons name="search-outline" size={18} color={colors.textMuted} />
-        <Text variant="body" color="muted">
-          Airport, Majestic, campus
-        </Text>
+        <View>
+          <Text variant="label">Where to?</Text>
+          <Text variant="caption" color="muted">
+            Airport, Majestic, campus
+          </Text>
+        </View>
       </Pressable>
       <View style={styles.pair}>
         {pair.map((item) => (
-          <Pressable
+          <Button
             key={item.label}
+            label={item.label}
+            variant="secondary"
+            size="sm"
             disabled={disabled}
-            accessibilityRole="button"
-            accessibilityLabel={item.label}
             onPress={() => router.push(item.href)}
-            style={({ pressed }) => [
-              styles.secondary,
-              disabled ? { opacity: 0.4 } : pressed ? { backgroundColor: colors.neutralSoft } : null,
-            ]}
-          >
-            <Ionicons name={item.icon} size={16} color={colors.text} />
-            <Text variant="label">{item.label}</Text>
-            <Text variant="caption" color="muted">
-              {item.hint}
-            </Text>
-          </Pressable>
+            style={styles.requestButton}
+          />
         ))}
+      </View>
+    </View>
+  );
+}
+
+function NextRide({
+  listing,
+  hosting,
+  onDetails,
+  onChat,
+}: {
+  listing: TravelListing;
+  hosting: boolean;
+  onDetails: () => void;
+  onChat: () => void;
+}) {
+  const offer = listing.listingType === 'OFFER';
+  const fare = offer ? listing.expectedContribution : listing.budget;
+  return (
+    <View style={styles.hero}>
+      <View style={[styles.heroRail, { backgroundColor: offer ? colors.offer : colors.looking }]} />
+      <View style={styles.heroBody}>
+        <Text variant="overline" color="muted">
+          Next ride
+        </Text>
+        <Text variant="route">{listing.origin}</Text>
+        <Text variant="route" color="secondary">
+          {listing.destination}
+        </Text>
+        <View style={styles.heroMeta}>
+          <Text variant="caption" color="secondary">
+            {hosting ? 'Hosting' : 'You have a seat'} · {listing.status}
+          </Text>
+          <Text variant="meta" color={offer ? 'success' : 'muted'}>
+            {offer ? formatMoney(fare) : '~'}
+          </Text>
+        </View>
+        <View style={styles.pair}>
+          <Button label="Open chat" variant="secondary" size="sm" onPress={onChat} style={styles.requestButton} />
+          <Button label="Details" variant="secondary" size="sm" onPress={onDetails} style={styles.requestButton} />
+        </View>
       </View>
     </View>
   );
@@ -523,8 +534,8 @@ const styles = StyleSheet.create({
   find: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing[2],
-    minHeight: spacing[12],
+    gap: spacing[3],
+    minHeight: spacing[12] + spacing[2],
     paddingHorizontal: spacing[4],
     borderWidth: 1,
     borderColor: colors.border,
@@ -535,15 +546,38 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: spacing[2],
   },
-  secondary: {
-    flex: 1,
-    gap: spacing[1],
-    minHeight: spacing[12],
-    padding: spacing[3],
+  hero: {
+    flexDirection: 'row',
+    gap: spacing[3],
+    padding: spacing[4],
     borderWidth: 1,
     borderColor: colors.border,
+    borderRadius: radius.lg,
     backgroundColor: colors.surface,
-    borderRadius: radius.md,
+  },
+  heroRail: {
+    width: 3,
+    borderRadius: radius.xs,
+  },
+  heroBody: {
+    flex: 1,
+    gap: spacing[1],
+  },
+  heroMeta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing[2],
+    marginBottom: spacing[2],
+  },
+  person: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing[3],
+  },
+  personCopy: {
+    flex: 1,
+    gap: spacing[1],
   },
   section: {
     gap: spacing[2],
