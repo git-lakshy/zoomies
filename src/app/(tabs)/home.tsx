@@ -16,6 +16,7 @@ import {
   ErrorState,
   IconButton,
   LoadingState,
+  SkeletonRows,
   SectionHeader,
   Text,
 } from '@/components/ui';
@@ -61,11 +62,12 @@ function LiveHome() {
   const [requests, setRequests] = useState<RideRequestRow[]>([]);
   const [names, setNames] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (quiet?: boolean) => {
     if (!profile) return;
-    setLoading(true);
+    if (quiet !== true) setLoading(true);
     setError(null);
     try {
       const [mine, memberships, inboxNotes, incoming] = await Promise.all([
@@ -111,10 +113,19 @@ function LiveHome() {
   const latest = groupNotes(notes).slice(0, 4);
 
   return (
-    <Screen scroll edges={['top']} contentContainerStyle={styles.content}>
+    <Screen
+      scroll
+      edges={['top']}
+      contentContainerStyle={styles.content}
+      refreshing={refreshing}
+      onRefresh={() => {
+        setRefreshing(true);
+        load(true).finally(() => setRefreshing(false));
+      }}
+    >
       <Header name={profile?.fullName ?? 'there'} unread={unread} avatar={profile?.avatarUrl} />
       <Actions />
-      {loading ? <LoadingState label="Checking your rides…" /> : null}
+      {loading ? <SkeletonRows /> : null}
       {error ? <ErrorState title="Could not load home" message={error} onRetry={load} /> : null}
       {!loading && !error ? (
         <>
@@ -381,7 +392,7 @@ const styles = StyleSheet.create({
   content: {
     paddingTop: spacing[3],
     paddingBottom: spacing[10],
-    gap: spacing[5],
+    gap: spacing[6],
   },
   header: {
     flexDirection: 'row',

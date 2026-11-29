@@ -4,9 +4,9 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { useAuth } from '@/components/auth/auth-provider';
 import { Screen } from '@/components/layout/screen';
+import { PlaceSuggestions } from '@/components/listing/place-suggestions';
 import { RideRow } from '@/components/listing/ride-row';
-import { Button, Chip, EmptyState, ErrorState, LoadingState, SearchInput, Text } from '@/components/ui';
-import { CAMPUS_SPOTS } from '@/constants/places';
+import { Button, EmptyState, ErrorState, SearchInput, SkeletonRows, Text } from '@/components/ui';
 import { colors, spacing } from '@/constants/theme';
 import { getCreator, listings, MOCK_NOTICE } from '@/data/mock';
 import { browseRides, toggleInterest } from '@/lib/rides';
@@ -29,14 +29,15 @@ export default function ExploreScreen() {
   const [query, setQuery] = useState('');
   const [rows, setRows] = useState<ListingRecord[]>([]);
   const [loading, setLoading] = useState(Boolean(session));
+  const [refreshing, setRefreshing] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const pageSize = 20;
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (quiet?: boolean) => {
     if (!session) return;
-    setLoading(true);
+    if (quiet !== true) setLoading(true);
     setError(null);
     try {
       const page = await browseRides(sort, type, query.trim(), { limit: pageSize, offset: 0 });
@@ -74,21 +75,23 @@ export default function ExploreScreen() {
   const open = (id: string) => router.push({ pathname: '/listing/[id]', params: { id } });
 
   return (
-    <Screen scroll edges={['top']} contentContainerStyle={styles.content}>
+    <Screen
+      scroll
+      edges={['top']}
+      contentContainerStyle={styles.content}
+      refreshing={refreshing}
+      onRefresh={() => {
+        setRefreshing(true);
+        load(true).finally(() => setRefreshing(false));
+      }}
+    >
       <Text variant="overline" color="muted">
         Board
       </Text>
       <Text variant="h2">Leaving campus</Text>
       <SearchInput value={query} onChangeText={setQuery} placeholder="Airport, Majestic, Mysuru" />
       <View style={styles.spots}>
-        {CAMPUS_SPOTS.map((spot) => (
-          <Chip
-            key={spot}
-            label={spot}
-            selected={query === spot}
-            onPress={() => setQuery((current) => (current === spot ? '' : spot))}
-          />
-        ))}
+        <PlaceSuggestions query={query} onPick={setQuery} />
       </View>
 
       <View style={styles.filters}>
@@ -127,7 +130,7 @@ export default function ExploreScreen() {
         </View>
       ) : null}
 
-      {session && loading ? <LoadingState label="Loading the board…" /> : null}
+      {session && loading ? <SkeletonRows /> : null}
       {session && error ? (
         <ErrorState title="Board unavailable" message={error} onRetry={load} />
       ) : null}
@@ -140,9 +143,10 @@ export default function ExploreScreen() {
         />
       ) : null}
       {session && !loading && !error
-        ? rows.map((row) => (
+        ? rows.map((row, index) => (
             <RideRow
               key={row.listing.id}
+              index={index}
               listing={row.listing}
               name={row.creator.fullName}
               course={row.creator.course}

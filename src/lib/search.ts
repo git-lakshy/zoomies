@@ -8,6 +8,7 @@
  * as production ranking.
  */
 
+import { resolvePlace } from '@/constants/places';
 import { dateOnlyFromOffset, parseDateOnly } from '@/lib/format';
 import type { MatchKind, StudentProfile, TravelListing } from '@/types/domain';
 
@@ -230,6 +231,9 @@ function expanded(token: string): string[] {
 
 /** Loose text matching: exact phrase, then shared tokens / known nicknames. */
 function matchText(query: string, target: string): MatchLevel {
+  const leftId = resolvePlace(query);
+  const rightId = resolvePlace(target);
+  if (leftId && leftId === rightId) return 'exact';
   const left = normalize(query);
   const right = normalize(target);
   if (!left || !right) return 'none';

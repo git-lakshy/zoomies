@@ -84,7 +84,7 @@ const styles = StyleSheet.create({
   wordmark: {
     fontFamily: fonts.serifBold,
     fontSize: 64,
-    lineHeight: 64,
+    lineHeight: 72,
     letterSpacing: -1.5,
     color: colors.text,
     includeFontPadding: false,
@@ -92,7 +92,7 @@ const styles = StyleSheet.create({
   tagline: {
     fontFamily: fonts.serif,
     fontSize: 22,
-    lineHeight: 28,
+    lineHeight: 30,
     color: colors.text,
   },
   blurb: {

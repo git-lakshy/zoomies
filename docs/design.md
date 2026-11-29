@@ -28,19 +28,21 @@ No gradients. No drop shadows on lists. A dialog may lift; a ride row may not.
 
 ## Type
 
-- Newsreader for display, h1, and h2. The wordmark and the route title.
-- IBM Plex Sans for UI and body.
-- IBM Plex Mono for times, fares, and seat counts.
+Borrowed from transit boards and campus feeds: the route is a poster, the rest is a conversation, the clock is a timetable. No Inter, no geometric startup sans.
 
-Scale: display 40/44, h1 32/36, h2 26/32, h3 18/24, body 16/22, bodySm 14/20, label 14/18, caption 12/16, meta 13/18 (mono), overline 11/14.
+- Fraunces for display, h1, h2, and route names. Soft old-style serif, a bit wonky, like a printed hostel notice. SIL Open Font License 1.1, Undercase Type.
+- Figtree for UI and body. A plain grotesque with a slight warmth, so labels do not fight the serif. SIL Open Font License 1.1, Erik Kennedy.
+- IBM Plex Mono for times, fares, and seat counts. SIL Open Font License 1.1, IBM.
+
+Loaded with expo-font. Scale, size/line height: display 44/52, h1 34/42, h2 28/36, route 22/28, h3 20/28, body 16/24, bodySm 15/22, label 14/20, caption 12/18, meta 13/18, overline 11/16 with wide tracking.
 
 ## Spacing and shape
 
-4pt scale, unchanged keys. Screen padding 20. Rows use 12 vertical padding and a hairline, not a card stack. Radius stays small: 4 on buttons, 8 on sheets, 999 only on avatars. Touch targets stay at least 44.
+4pt scale. Screen padding 20. Sections breathe: home stacks with 24 between blocks, rows use 16 vertical padding and a hairline, cards pad 20. Place names sit larger than the meta line under them. Radius stays small: 4 on buttons, 8 on sheets, a top radius only on the confirm sheet, 999 only on avatars. Touch targets stay at least 44.
 
 ## Motion
 
-Pressing a row drops opacity to 0.6. Primary actions fire a light haptic on device and do nothing on web. No bouncing, no shared-element theatre, no skeleton that exists only to look busy. Spinners are for real network waits.
+Springs, 160–240ms. A row or button presses to 0.97. List rows enter with a short fade, delayed only for the first few so a long board stays at 60fps. Interest bumps and ticks a light haptic on device. Wizard steps slide. Loading is a shimmer the shape of a row. Pull to refresh uses the stamp red. The inbox icon springs when the unread count changes. Confirmations rise as a bottom sheet. Reduce Motion turns the springs and slides off. Nothing loops except the shimmer, and that stops under Reduce Motion.
 
 ## Components
 

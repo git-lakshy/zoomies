@@ -7,7 +7,9 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
+import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue } from 'react-native-reanimated';
 
+import { moveSpring } from '@/components/motion/spring';
 import { colors, opacity, radius, spacing, typography } from '@/constants/theme';
 import { tap } from '@/lib/haptics';
 
@@ -81,13 +83,23 @@ export function Button({
   const palette = variantStyles[variant];
   const isInactive = disabled || loading;
   const labelStyle = size === 'sm' ? typography.label : typography.bodyStrong;
+  const reduced = useReducedMotion();
+  const scale = useSharedValue(1);
+  const animated = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
 
   return (
+    <Animated.View style={[animated, { alignSelf: fullWidth ? 'stretch' : 'flex-start' }]}>
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={{ disabled: isInactive, busy: loading }}
       testID={testID}
+      onPressIn={() => {
+        if (!reduced && !isInactive) moveSpring(scale, 0.97);
+      }}
+      onPressOut={() => {
+        moveSpring(scale, 1);
+      }}
       onPress={
         isInactive
           ? undefined
@@ -106,7 +118,6 @@ export function Button({
           paddingHorizontal: horizontalPadding[size],
           backgroundColor: pressed ? palette.pressed : palette.background,
           borderColor: palette.border,
-          alignSelf: fullWidth ? 'stretch' : 'flex-start',
           opacity: disabled && !loading ? opacity.disabled : 1,
         },
         style,
@@ -124,6 +135,7 @@ export function Button({
         <View style={styles.iconRight}>{icon}</View>
       ) : null}
     </Pressable>
+    </Animated.View>
   );
 }
 

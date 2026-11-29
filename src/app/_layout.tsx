@@ -1,16 +1,6 @@
+import { Figtree_400Regular, Figtree_500Medium, Figtree_600SemiBold, Figtree_700Bold, useFonts as useSansFonts } from '@expo-google-fonts/figtree';
+import { Fraunces_600SemiBold, Fraunces_700Bold, useFonts as useSerifFonts } from '@expo-google-fonts/fraunces';
 import { IBMPlexMono_500Medium, useFonts as useMonoFonts } from '@expo-google-fonts/ibm-plex-mono';
-import {
-  IBMPlexSans_400Regular,
-  IBMPlexSans_500Medium,
-  IBMPlexSans_600SemiBold,
-  IBMPlexSans_700Bold,
-  useFonts as useSansFonts,
-} from '@expo-google-fonts/ibm-plex-sans';
-import {
-  Newsreader_600SemiBold,
-  Newsreader_700Bold,
-  useFonts as useSerifFonts,
-} from '@expo-google-fonts/newsreader';
 import { Stack } from 'expo-router';
 import { hideAsync, preventAutoHideAsync } from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -27,14 +17,14 @@ preventAutoHideAsync().catch(() => {
 
 export default function RootLayout() {
   const [sansLoaded, sansError] = useSansFonts({
-    IBMPlexSans_400Regular,
-    IBMPlexSans_500Medium,
-    IBMPlexSans_600SemiBold,
-    IBMPlexSans_700Bold,
+    Figtree_400Regular,
+    Figtree_500Medium,
+    Figtree_600SemiBold,
+    Figtree_700Bold,
   });
   const [serifLoaded, serifError] = useSerifFonts({
-    Newsreader_600SemiBold,
-    Newsreader_700Bold,
+    Fraunces_600SemiBold,
+    Fraunces_700Bold,
   });
   const [monoLoaded, monoError] = useMonoFonts({
     IBMPlexMono_500Medium,

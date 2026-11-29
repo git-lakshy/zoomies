@@ -41,13 +41,13 @@ export const colors = {
 } as const;
 
 export const fonts = {
-  regular: 'IBMPlexSans_400Regular',
-  medium: 'IBMPlexSans_500Medium',
-  semibold: 'IBMPlexSans_600SemiBold',
-  bold: 'IBMPlexSans_700Bold',
-  extrabold: 'IBMPlexSans_700Bold',
-  serif: 'Newsreader_600SemiBold',
-  serifBold: 'Newsreader_700Bold',
+  regular: 'Figtree_400Regular',
+  medium: 'Figtree_500Medium',
+  semibold: 'Figtree_600SemiBold',
+  bold: 'Figtree_700Bold',
+  extrabold: 'Figtree_700Bold',
+  serif: 'Fraunces_600SemiBold',
+  serifBold: 'Fraunces_700Bold',
   mono: 'IBMPlexMono_500Medium',
 } as const;
 
@@ -78,51 +78,57 @@ export const radius = {
 export const typography = {
   display: {
     fontFamily: fonts.serifBold,
-    fontSize: 40,
-    lineHeight: 44,
-    letterSpacing: -0.6,
+    fontSize: 44,
+    lineHeight: 52,
+    letterSpacing: -0.8,
   },
   h1: {
     fontFamily: fonts.serifBold,
-    fontSize: 32,
-    lineHeight: 36,
-    letterSpacing: -0.4,
+    fontSize: 34,
+    lineHeight: 42,
+    letterSpacing: -0.6,
   },
   h2: {
     fontFamily: fonts.serif,
-    fontSize: 26,
-    lineHeight: 32,
-    letterSpacing: -0.3,
+    fontSize: 28,
+    lineHeight: 36,
+    letterSpacing: -0.4,
   },
   h3: {
     fontFamily: fonts.semibold,
-    fontSize: 18,
-    lineHeight: 24,
+    fontSize: 20,
+    lineHeight: 28,
+  },
+  route: {
+    fontFamily: fonts.serif,
+    fontSize: 22,
+    lineHeight: 28,
+    letterSpacing: -0.3,
   },
   body: {
     fontFamily: fonts.regular,
     fontSize: 16,
-    lineHeight: 22,
+    lineHeight: 24,
   },
   bodyStrong: {
     fontFamily: fonts.semibold,
     fontSize: 16,
-    lineHeight: 22,
+    lineHeight: 24,
   },
   bodySm: {
     fontFamily: fonts.regular,
-    fontSize: 14,
-    lineHeight: 20,
+    fontSize: 15,
+    lineHeight: 22,
   },
   label: {
     fontFamily: fonts.semibold,
     fontSize: 14,
-    lineHeight: 18,
+    lineHeight: 20,
   },
   caption: {
     fontFamily: fonts.medium,
     fontSize: 12,
-    lineHeight: 16,
+    lineHeight: 18,
   },
   meta: {
     fontFamily: fonts.mono,
@@ -132,8 +138,8 @@ export const typography = {
   overline: {
     fontFamily: fonts.semibold,
     fontSize: 11,
-    lineHeight: 14,
-    letterSpacing: 0.8,
+    lineHeight: 16,
+    letterSpacing: 1.2,
     textTransform: 'uppercase',
   },
 } satisfies Record<string, TextStyle>;
@@ -165,8 +171,8 @@ export const opacity = {
 } as const;
 
 export const duration = {
-  fast: 120,
-  normal: 200,
+  fast: 160,
+  normal: 240,
 } as const;
 
 export const theme = {

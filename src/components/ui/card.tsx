@@ -63,6 +63,6 @@ const styles = StyleSheet.create({
     ...shadows.card,
   },
   padded: {
-    padding: spacing[4],
+    padding: spacing[5],
   },
 });

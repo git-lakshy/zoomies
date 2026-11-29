@@ -2,12 +2,40 @@ import { Ionicons } from '@expo/vector-icons';
 import { Redirect, Tabs, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue } from 'react-native-reanimated';
+
+import { bumpSpringTo } from '@/components/motion/spring';
 
 import { useAuth } from '@/components/auth/auth-provider';
 import { LoadingState } from '@/components/ui';
 import { colors, fonts } from '@/constants/theme';
 import { unreadMessageCount } from '@/data/mock';
 import { subscribeNotifications, subscribeUnreadRefresh, unreadCounts } from '@/lib/rides';
+
+function TabIcon({
+  name,
+  color,
+  bump,
+}: {
+  name: keyof typeof Ionicons.glyphMap;
+  color: string;
+  bump?: number;
+}) {
+  const reduced = useReducedMotion();
+  const scale = useSharedValue(1);
+  const animated = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
+
+  useEffect(() => {
+    if (reduced || bump == null || bump <= 0) return;
+    bumpSpringTo(scale);
+  }, [bump, reduced, scale]);
+
+  return (
+    <Animated.View style={animated}>
+      <Ionicons name={name} size={22} color={color} />
+    </Animated.View>
+  );
+}
 
 export default function TabsLayout() {
   const { session, profile, isProfileLoading } = useAuth();
@@ -72,9 +100,8 @@ export default function TabsLayout() {
         options={{
           title: 'Home',
           tabBarIcon: ({ focused }) => (
-            <Ionicons
+            <TabIcon
               name={focused ? 'home' : 'home-outline'}
-              size={22}
               color={focused ? colors.accent : colors.textMuted}
             />
           ),
@@ -85,9 +112,8 @@ export default function TabsLayout() {
         options={{
           title: 'Explore',
           tabBarIcon: ({ focused }) => (
-            <Ionicons
+            <TabIcon
               name={focused ? 'compass' : 'compass-outline'}
-              size={22}
               color={focused ? colors.accent : colors.textMuted}
             />
           ),
@@ -98,9 +124,8 @@ export default function TabsLayout() {
         options={{
           title: 'My Rides',
           tabBarIcon: ({ focused }) => (
-            <Ionicons
+            <TabIcon
               name={focused ? 'car-sport' : 'car-sport-outline'}
-              size={22}
               color={focused ? colors.accent : colors.textMuted}
             />
           ),
@@ -118,10 +143,10 @@ export default function TabsLayout() {
               : undefined,
           tabBarBadgeStyle: styles.badge,
           tabBarIcon: ({ focused }) => (
-            <Ionicons
+            <TabIcon
               name={focused ? 'chatbubbles' : 'chatbubbles-outline'}
-              size={22}
               color={focused ? colors.accent : colors.textMuted}
+              bump={session ? messages : unreadMessageCount}
             />
           ),
         }}
@@ -131,9 +156,8 @@ export default function TabsLayout() {
         options={{
           title: 'Profile',
           tabBarIcon: ({ focused }) => (
-            <Ionicons
+            <TabIcon
               name={focused ? 'person' : 'person-outline'}
-              size={22}
               color={focused ? colors.accent : colors.textMuted}
             />
           ),

@@ -1,11 +1,12 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import Animated, { FadeInRight, FadeOutLeft, useReducedMotion } from 'react-native-reanimated';
 
 import { useAuth } from '@/components/auth/auth-provider';
 import { Screen } from '@/components/layout/screen';
-import { Button, Chip, Input, OptionGroup, QuantityStepper, ScreenHeader, Text } from '@/components/ui';
-import { CAMPUS_SPOTS } from '@/constants/places';
+import { PlaceSuggestions } from '@/components/listing/place-suggestions';
+import { Button, Input, OptionGroup, QuantityStepper, ScreenHeader, Text } from '@/components/ui';
 import { spacing } from '@/constants/theme';
 import { dateOnlyFromOffset, formatFullDate } from '@/lib/format';
 import { publishLooking, publishOffer } from '@/lib/rides';
@@ -29,6 +30,7 @@ const FLEX = [
 export function PostWizard({ mode }: { mode: Mode }) {
   const router = useRouter();
   const { session } = useAuth();
+  const reduced = useReducedMotion();
   const offer = mode === 'offer';
   const steps = offer
     ? ['Route', 'When', 'Seats', 'Note', 'Review']
@@ -160,10 +162,16 @@ export function PostWizard({ mode }: { mode: Mode }) {
         subtitle={`${steps[step]} · ${step + 1} of ${steps.length}`}
       />
 
-      <View style={styles.page}>
+      <Animated.View
+        key={step}
+        entering={reduced ? undefined : FadeInRight.duration(240).springify().damping(18)}
+        exiting={reduced ? undefined : FadeOutLeft.duration(160)}
+        style={styles.page}
+      >
         {step === 0 ? (
           <>
             <Input label="From" value={origin} onChangeText={setOrigin} autoCapitalize="words" />
+            <PlaceSuggestions query={origin} onPick={setOrigin} />
             <Input
               label="To"
               value={destination}
@@ -171,11 +179,7 @@ export function PostWizard({ mode }: { mode: Mode }) {
               placeholder="Airport, Majestic, home"
               autoCapitalize="words"
             />
-            <View style={styles.spots}>
-              {CAMPUS_SPOTS.map((spot) => (
-                <Chip key={spot} label={spot} onPress={() => setDestination(spot)} />
-              ))}
-            </View>
+            <PlaceSuggestions query={destination} onPick={setDestination} />
             <OptionGroup
               label="How"
               options={
@@ -301,7 +305,7 @@ export function PostWizard({ mode }: { mode: Mode }) {
             ) : null}
           </View>
         ) : null}
-      </View>
+      </Animated.View>
     </Screen>
   );
 }

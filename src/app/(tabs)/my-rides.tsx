@@ -1,11 +1,12 @@
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { useAuth } from '@/components/auth/auth-provider';
 import { Screen } from '@/components/layout/screen';
+import { PressableScale } from '@/components/motion/pressable-scale';
 import { RideRow } from '@/components/listing/ride-row';
-import { Button, EmptyState, ErrorState, LoadingState, Text } from '@/components/ui';
+import { Button, EmptyState, ErrorState, SkeletonRows, Text } from '@/components/ui';
 import { colors, spacing } from '@/constants/theme';
 import {
   loadListingsByIds,
@@ -29,12 +30,13 @@ export default function MyRidesScreen() {
   const [requests, setRequests] = useState<RideRequestRow[]>([]);
   const [names, setNames] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (quiet?: boolean) => {
     if (!profile) return;
-    setLoading(true);
+    if (quiet !== true) setLoading(true);
     setError(null);
     try {
       const [mine, memberships, allRequests] = await Promise.all([
@@ -99,7 +101,16 @@ export default function MyRidesScreen() {
   const listings = tab === 'hosting' ? owned : joined;
 
   return (
-    <Screen scroll edges={['top']} contentContainerStyle={styles.content}>
+    <Screen
+      scroll
+      edges={['top']}
+      contentContainerStyle={styles.content}
+      refreshing={refreshing}
+      onRefresh={() => {
+        setRefreshing(true);
+        load(true).finally(() => setRefreshing(false));
+      }}
+    >
       <Text variant="h2">My rides</Text>
       <View style={styles.tabs}>
         {(
@@ -109,14 +120,14 @@ export default function MyRidesScreen() {
             ['requests', 'Requests'],
           ] as const
         ).map(([value, label]) => (
-          <Pressable key={value} onPress={() => setTab(value)} style={styles.tab}>
+          <PressableScale key={value} onPress={() => setTab(value)} style={styles.tab}>
             <Text variant="label" color={tab === value ? 'accent' : 'muted'}>
               {label}
             </Text>
-          </Pressable>
+          </PressableScale>
         ))}
       </View>
-      {loading ? <LoadingState label="Loading rides…" /> : null}
+      {loading ? <SkeletonRows /> : null}
       {error ? <ErrorState title="Could not load rides" message={error} onRetry={load} /> : null}
       {!loading && tab !== 'requests' && listings.length === 0 ? (
         <EmptyState
@@ -200,7 +211,7 @@ const styles = StyleSheet.create({
   content: {
     paddingTop: spacing[4],
     paddingBottom: spacing[10],
-    gap: spacing[2],
+    gap: spacing[4],
   },
   tabs: {
     flexDirection: 'row',

@@ -1,9 +1,10 @@
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { useAuth } from '@/components/auth/auth-provider';
 import { Screen } from '@/components/layout/screen';
+import { PressableScale } from '@/components/motion/pressable-scale';
 import { EmptyState, ErrorState, LoadingState, Text } from '@/components/ui';
 import { colors, spacing } from '@/constants/theme';
 import { timeAgo } from '@/lib/format';
@@ -15,11 +16,12 @@ export default function InboxScreen() {
   const { session } = useAuth();
   const [threads, setThreads] = useState<InboxThread[]>([]);
   const [loading, setLoading] = useState(Boolean(session));
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (quiet?: boolean) => {
     if (!session) return;
-    setLoading(true);
+    if (quiet !== true) setLoading(true);
     setError(null);
     try {
       setThreads(await loadInbox());
@@ -50,7 +52,16 @@ export default function InboxScreen() {
   }
 
   return (
-    <Screen scroll edges={['top']} contentContainerStyle={styles.content}>
+    <Screen
+      scroll
+      edges={['top']}
+      contentContainerStyle={styles.content}
+      refreshing={refreshing}
+      onRefresh={() => {
+        setRefreshing(true);
+        load(true).finally(() => setRefreshing(false));
+      }}
+    >
       <Text variant="h2">Inbox</Text>
       {loading ? <LoadingState label="Loading messages…" /> : null}
       {error ? <ErrorState title="Inbox unavailable" message={error} onRetry={load} /> : null}
@@ -62,11 +73,11 @@ export default function InboxScreen() {
       ) : null}
       {!loading && !error
         ? threads.map((thread) => (
-            <Pressable
+            <PressableScale
               key={thread.id}
               accessibilityRole="button"
               onPress={() => router.push({ pathname: '/thread/[id]', params: { id: thread.id } })}
-              style={({ pressed }) => [styles.row, pressed ? { opacity: 0.6 } : null]}
+              style={styles.row}
             >
               <View style={styles.copy}>
                 <Text variant="label" numberOfLines={1}>
@@ -92,7 +103,7 @@ export default function InboxScreen() {
                   </Text>
                 ) : null}
               </View>
-            </Pressable>
+            </PressableScale>
           ))
         : null}
     </Screen>
@@ -107,7 +118,7 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     gap: spacing[3],
-    paddingVertical: spacing[3],
+    paddingVertical: spacing[4],
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.border,
   },

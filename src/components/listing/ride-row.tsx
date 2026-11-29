@@ -1,8 +1,12 @@
 import { Pressable, StyleSheet, View } from 'react-native';
+import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue } from 'react-native-reanimated';
 
+import { Enter } from '@/components/motion/enter';
+import { bumpSpringTo, moveSpring } from '@/components/motion/spring';
 import { Avatar, Text } from '@/components/ui';
 import { colors, spacing } from '@/constants/theme';
 import { countLabel, formatClock, formatJourneyDate, formatMoney } from '@/lib/format';
+import { bump } from '@/lib/haptics';
 import type { TravelListing } from '@/types/domain';
 
 export interface RideRowProps {
@@ -16,6 +20,7 @@ export interface RideRowProps {
   interested?: boolean;
   comments?: number;
   detail?: string;
+  index?: number;
   onPress?: () => void;
   onInterest?: () => void;
 }
@@ -31,6 +36,7 @@ export function RideRow({
   interested,
   comments,
   detail,
+  index = 0,
   onPress,
   onInterest,
 }: RideRowProps) {
@@ -41,15 +47,27 @@ export function RideRow({
     ? `${listing.seatsAvailable}/${listing.totalSeats} seats`
     : `${listing.travellerCount} going`;
   const courseLine = [course, year != null ? `Year ${year}` : null].filter(Boolean).join(' · ');
+  const reduced = useReducedMotion();
+  const rowScale = useSharedValue(1);
+  const interestScale = useSharedValue(1);
+  const rowStyle = useAnimatedStyle(() => ({ transform: [{ scale: rowScale.value }] }));
+  const interestStyle = useAnimatedStyle(() => ({ transform: [{ scale: interestScale.value }] }));
 
   return (
-    <View style={styles.row}>
+    <Enter index={index}>
+    <Animated.View style={[styles.row, rowStyle]}>
       <View style={[styles.rail, { backgroundColor: rail }]} />
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${listing.origin} to ${listing.destination}`}
         onPress={onPress}
-        style={({ pressed }) => [styles.body, pressed ? { opacity: 0.6 } : null]}
+        onPressIn={() => {
+          if (!reduced) moveSpring(rowScale, 0.98);
+        }}
+        onPressOut={() => {
+          moveSpring(rowScale, 1);
+        }}
+        style={styles.body}
       >
         {name ? (
           <View style={styles.top}>
@@ -67,8 +85,8 @@ export function RideRow({
             <Text variant="meta">{formatClock(listing.departureTime)}</Text>
           </View>
         ) : null}
-        <Text variant="bodyStrong">{listing.origin}</Text>
-        <Text variant="body" color="secondary">
+        <Text variant="route">{listing.origin}</Text>
+        <Text variant="route" color="secondary">
           {listing.destination}
         </Text>
         <View style={styles.bottom}>
@@ -93,12 +111,18 @@ export function RideRow({
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={countLabel(interest ?? 0, 'interested', 'interested')}
-            onPress={onInterest}
+            onPress={() => {
+              bump();
+              if (!reduced) bumpSpringTo(interestScale);
+              onInterest?.();
+            }}
             style={styles.interest}
           >
+            <Animated.View style={interestStyle}>
             <Text variant="label" color={interested ? 'accent' : 'secondary'}>
               {interested ? '▲' : '△'} {countLabel(interest ?? 0, 'interested', 'interested')}
             </Text>
+            </Animated.View>
           </Pressable>
           <Text variant="caption" color="muted">
             {countLabel(comments ?? 0, 'reply', 'replies')}
@@ -109,7 +133,8 @@ export function RideRow({
           {countLabel(comments, 'reply', 'replies')}
         </Text>
       ) : null}
-    </View>
+    </Animated.View>
+    </Enter>
   );
 }
 
@@ -117,7 +142,7 @@ const styles = StyleSheet.create({
   row: {
     position: 'relative',
     gap: spacing[2],
-    paddingVertical: spacing[3],
+    paddingVertical: spacing[4],
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.border,
   },

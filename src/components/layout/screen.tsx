@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
+  RefreshControl,
   ScrollView,
   View,
   type StyleProp,
@@ -24,6 +25,8 @@ export interface ScreenProps {
   /** Pinned footer, rendered outside the scroll area (above the keyboard). */
   footer?: ReactNode;
   footerStyle?: StyleProp<ViewStyle>;
+  refreshing?: boolean;
+  onRefresh?: () => void;
 }
 
 const DEFAULT_EDGES: Edge[] = ['top', 'bottom'];
@@ -37,6 +40,8 @@ export function Screen({
   contentContainerStyle,
   footer,
   footerStyle,
+  refreshing = false,
+  onRefresh,
 }: ScreenProps) {
   const body = scroll ? (
     <ScrollView
@@ -48,6 +53,16 @@ export function Screen({
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
       showsVerticalScrollIndicator={false}
+      refreshControl={
+        onRefresh ? (
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={colors.accent}
+            colors={[colors.accent]}
+          />
+        ) : undefined
+      }
     >
       {children}
     </ScrollView>
