@@ -39,15 +39,18 @@ export default function ThreadScreen() {
   const [names, setNames] = useState<Record<string, string>>({});
   const [pin, setPin] = useState<{ pickup: string; fare: string } | null>(null);
 
+  const refreshMessages = useCallback(async () => {
+    if (!conversationId || !profile) return;
+    const thread = await loadMessages(conversationId);
+    setMessages(thread);
+    await markConversationRead(conversationId, profile.id);
+  }, [conversationId, profile]);
+
   const load = useCallback(async () => {
     if (!conversationId || !profile) return;
     setError(null);
     try {
-      const [thread, members] = await Promise.all([
-        loadMessages(conversationId),
-        loadConversationMembers(conversationId),
-      ]);
-      setMessages(thread);
+      const members = await loadConversationMembers(conversationId);
       const students = await loadStudents(members);
       setNames(Object.fromEntries(students.map((person) => [person.id, person.fullName])));
       const inbox = await loadInbox().catch(() => []);
@@ -63,13 +66,13 @@ export default function ThreadScreen() {
           });
         }
       }
-      await markConversationRead(conversationId, profile.id);
+      await refreshMessages();
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Could not load this chat');
     } finally {
       setLoading(false);
     }
-  }, [conversationId, profile]);
+  }, [conversationId, profile, refreshMessages]);
 
   useEffect(() => {
     const timer = setTimeout(load, 0);
@@ -79,9 +82,9 @@ export default function ThreadScreen() {
   useEffect(() => {
     if (!conversationId) return;
     return subscribeTable('messages', () => {
-      load();
+      refreshMessages().catch(() => undefined);
     }, `conversation_id=eq.${conversationId}`);
-  }, [conversationId, load]);
+  }, [conversationId, refreshMessages]);
 
   const send = async () => {
     const text = body.trim();
@@ -91,7 +94,7 @@ export default function ThreadScreen() {
     try {
       await sendMessage(conversationId, profile.id, text);
       setBody('');
-      await load();
+      await refreshMessages();
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Message did not send');
     } finally {
