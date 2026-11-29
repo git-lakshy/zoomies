@@ -278,7 +278,9 @@ $$;
 
 alter table public.travel_listings
   add column if not exists origin_place text references public.places (id) on delete set null,
-  add column if not exists destination_place text references public.places (id) on delete set null;
+  add column if not exists destination_place text references public.places (id) on delete set null,
+  add column if not exists origin_folded text,
+  add column if not exists destination_folded text;
 
 create or replace function public.set_listing_places()
 returns trigger
@@ -288,6 +290,8 @@ as $$
 begin
   new.origin_place := public.resolve_place(new.origin_label);
   new.destination_place := public.resolve_place(new.destination_label);
+  new.origin_folded := public.fold_place(new.origin_label);
+  new.destination_folded := public.fold_place(new.destination_label);
   return new;
 end;
 $$;
@@ -300,7 +304,10 @@ create trigger listing_places
 
 update public.travel_listings
 set origin_label = origin_label
-where origin_place is null or destination_place is null;
+where origin_place is null
+   or destination_place is null
+   or origin_folded is null
+   or destination_folded is null;
 
 create index if not exists travel_listings_origin_place_idx
   on public.travel_listings (origin_place);
@@ -359,18 +366,18 @@ begin
       or (
         folded <> ''
         and (
-          position(folded in public.fold_place(l.origin_label)) > 0
-          or position(folded in public.fold_place(l.destination_label)) > 0
+          position(folded in coalesce(l.origin_folded, '')) > 0
+          or position(folded in coalesce(l.destination_folded, '')) > 0
         )
       )
       or (
         wanted is null
         and folded <> ''
         and (
-          public.place_words_align(folded, public.fold_place(l.origin_label))
-          and extensions.similarity(folded, public.fold_place(l.origin_label)) >= 0.45
-          or public.place_words_align(folded, public.fold_place(l.destination_label))
-          and extensions.similarity(folded, public.fold_place(l.destination_label)) >= 0.45
+          public.place_words_align(folded, coalesce(l.origin_folded, ''))
+          and extensions.similarity(folded, coalesce(l.origin_folded, '')) >= 0.45
+          or public.place_words_align(folded, coalesce(l.destination_folded, ''))
+          and extensions.similarity(folded, coalesce(l.destination_folded, '')) >= 0.45
         )
       )
     )
@@ -447,8 +454,8 @@ declare
   v_uid uuid;
   origin_id text := public.resolve_place(p_origin);
   dest_id text := public.resolve_place(p_destination);
-  origin_folded text := public.fold_place(p_origin);
-  dest_folded text := public.fold_place(p_destination);
+  origin_query text := public.fold_place(p_origin);
+  dest_query text := public.fold_place(p_destination);
   travellers int := greatest(coalesce(p_travellers, 1), 1);
 begin
   v_uid := public.require_verified();
@@ -464,28 +471,78 @@ begin
   cross join lateral (
     select
       (
-        case
-          when dest_id is not null and l.destination_place = dest_id then 40
-          else 24
-        end
-        + case
-          when origin_id is not null and l.origin_place = origin_id then 20
-          when origin_id is null
-            and origin_folded <> ''
-            and position(origin_folded in public.fold_place(l.origin_label)) > 0
-          then 10
-          else 0
-        end
+        (dest_id is not null and l.destination_place = dest_id)
+        or (dest_query <> '' and position(dest_query in coalesce(l.destination_folded, '')) > 0)
+      ) as dest_exact,
+      (
+        origin_query <> ''
+        and (
+          (origin_id is not null and l.origin_place = origin_id)
+          or position(origin_query in coalesce(l.origin_folded, '')) > 0
+        )
+      ) as origin_exact,
+      case
+        when origin_id is not null or origin_query = '' then false
+        when position(origin_query in coalesce(l.origin_folded, '')) > 0 then false
+        else public.place_words_align(origin_query, coalesce(l.origin_folded, ''))
+          and extensions.similarity(origin_query, coalesce(l.origin_folded, '')) >= 0.45
+      end as origin_partial
+  ) flags
+  cross join lateral (
+    select
+      (
+        case when flags.dest_exact then 40 else 24 end
+        + case when flags.origin_exact then 20 when flags.origin_partial then 10 else 0 end
         + case when coalesce(p_time_window, 'ANY') = 'ANY' then 8 else 20 end
         + case when l.departure_date = p_date then 10 else 6 end
+        + case
+          when l.listing_type = 'OFFER'
+            and (
+              l.expected_contribution is null
+              or (p_max_budget is not null and l.expected_contribution <= p_max_budget)
+            )
+          then 5
+          else 0
+        end
         + 5
       )::int as score,
-      array[
-        case
-          when dest_id is not null and l.destination_place = dest_id then 'Same destination'
-          else 'Close to your destination'
-        end
-      ]::text[] as reasons
+      (
+        select coalesce(array_agg(item order by ord), array[]::text[])
+        from unnest(array[
+          case
+            when flags.dest_exact then 'Same destination'
+            else 'Close to your destination'
+          end,
+          case
+            when flags.origin_exact then 'Same pickup point'
+            when flags.origin_partial then 'Pickup nearby'
+            else null
+          end,
+          case
+            when coalesce(p_time_window, 'ANY') <> 'ANY' then 'Fits your time window'
+            else null
+          end,
+          case
+            when l.departure_date = p_date then 'Same day'
+            else 'Within your flexible dates'
+          end,
+          case
+            when l.listing_type = 'OFFER' and l.expected_contribution is null then 'No contribution set'
+            when l.listing_type = 'OFFER'
+              and p_max_budget is not null
+              and l.expected_contribution <= p_max_budget
+            then 'Within your budget'
+            else null
+          end,
+          case
+            when l.listing_type = 'OFFER' and l.seats_available = 1 then '1 seat left'
+            when l.listing_type = 'OFFER' then l.seats_available::text || ' seats left'
+            else 'Not a confirmed ride'
+          end,
+          'Verified student'
+        ]) with ordinality as t(item, ord)
+        where item is not null
+      ) as reasons
   ) scored
   where l.college_id = public.current_college_id()
     and l.status = 'OPEN'
@@ -510,25 +567,121 @@ begin
       )
     )
     and (
-      (
-        dest_id is not null
-        and l.destination_place = dest_id
-      )
-      or (
-        dest_id is null
-        and dest_folded <> ''
-        and (
-          position(dest_folded in public.fold_place(l.destination_label)) > 0
-          or (
-            public.place_words_align(dest_folded, public.fold_place(l.destination_label))
-            and extensions.similarity(dest_folded, public.fold_place(l.destination_label)) >= 0.45
-          )
-        )
-      )
+      flags.dest_exact
+      or case
+        when dest_id is not null or dest_query = '' then false
+        else public.place_words_align(dest_query, coalesce(l.destination_folded, ''))
+          and extensions.similarity(dest_query, coalesce(l.destination_folded, '')) >= 0.45
+      end
     )
   order by scored.score desc, l.departure_date, l.departure_time, l.id
   offset least(greatest(coalesce(p_offset, 0), 0), 500)
   limit least(greatest(coalesce(p_limit, 40), 1), 50);
+end;
+$$;
+
+create or replace function public.suggest_matches(p_listing_id uuid)
+returns setof jsonb
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+declare
+  v_uid uuid;
+  source public.travel_listings%rowtype;
+  dest_id text;
+  origin_id text;
+  dest_query text;
+  origin_query text;
+begin
+  v_uid := public.require_verified();
+
+  select * into source from public.travel_listings where id = p_listing_id;
+  if not found or source.college_id is distinct from public.current_college_id() then
+    raise exception 'Listing not available' using hint = 'user';
+  end if;
+  if public.users_blocked(v_uid, source.creator_id) then
+    raise exception 'Listing not available' using hint = 'user';
+  end if;
+
+  dest_id := source.destination_place;
+  origin_id := source.origin_place;
+  dest_query := coalesce(source.destination_folded, public.fold_place(source.destination_label));
+  origin_query := coalesce(source.origin_folded, public.fold_place(source.origin_label));
+
+  return query
+  select public.listing_payload(l, scored.score, scored.reasons, public.kind_of(l))
+  from public.travel_listings l
+  cross join lateral (
+    select
+      (
+        (dest_id is not null and l.destination_place = dest_id)
+        or (dest_query <> '' and position(dest_query in coalesce(l.destination_folded, '')) > 0)
+      ) as dest_exact,
+      (
+        origin_query <> ''
+        and (
+          (origin_id is not null and l.origin_place = origin_id)
+          or position(origin_query in coalesce(l.origin_folded, '')) > 0
+        )
+      ) as origin_exact
+  ) flags
+  cross join lateral (
+    select
+      (
+        case when flags.dest_exact then 40 else 24 end
+        + case when flags.origin_exact then 20 else 0 end
+        + 8
+        + case when l.departure_date = source.departure_date then 10 else 6 end
+        + 5
+      )::int as score,
+      (
+        select coalesce(array_agg(item order by ord), array[]::text[])
+        from unnest(array[
+          case when flags.dest_exact then 'Same destination' else 'Close to your destination' end,
+          case when flags.origin_exact then 'Same pickup point' else null end,
+          case
+            when l.departure_date = source.departure_date then 'Same day'
+            else 'Within your flexible dates'
+          end,
+          case when l.listing_type = 'LOOKING' then 'Not a confirmed ride' else null end,
+          'Verified student'
+        ]) with ordinality as t(item, ord)
+        where item is not null
+      ) as reasons
+  ) scored
+  where l.college_id = source.college_id
+    and l.status = 'OPEN'
+    and l.id <> source.id
+    and l.creator_id <> v_uid
+    and l.creator_id <> source.creator_id
+    and not public.users_blocked(v_uid, l.creator_id)
+    and (l.departure_date + l.departure_time) >= now() - interval '2 hours'
+    and abs(l.departure_date - source.departure_date) <= 1
+    and abs(extract(epoch from (l.departure_time - source.departure_time)) / 60)::int
+      <= greatest(l.flexibility_minutes, source.flexibility_minutes, 90)
+    and (
+      source.listing_type <> 'OFFER'
+      or (
+        l.listing_type = 'LOOKING'
+        and l.traveller_count <= source.seats_available
+        and (
+          source.expected_contribution is null
+          or l.budget is null
+          or l.budget >= source.expected_contribution
+        )
+      )
+    )
+    and (
+      flags.dest_exact
+      or case
+        when dest_id is not null or dest_query = '' then false
+        else public.place_words_align(dest_query, coalesce(l.destination_folded, ''))
+          and extensions.similarity(dest_query, coalesce(l.destination_folded, '')) >= 0.45
+      end
+    )
+  order by scored.score desc, l.departure_date, l.departure_time, l.id
+  limit 40;
 end;
 $$;
 

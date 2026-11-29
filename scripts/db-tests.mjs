@@ -756,7 +756,7 @@ for (const [label, query] of looseLabels) {
 const browser = await withUser(ids.riderB);
 for (const [query, id] of looseIds) {
   const foundIds = [];
-  for (let offset = 0; offset < 250; offset += 50) {
+  for (let offset = 0; offset <= 500; offset += 50) {
     const page = await browser.query(
       `select browse_listings->>'id' as id
        from public.browse_listings('NEW', 'ALL', $1, 50, null, $2)`,
@@ -767,6 +767,82 @@ for (const [query, id] of looseIds) {
   }
   check(`${query} still finds an unresolved label`, foundIds.includes(id), `${foundIds.length} rows`);
 }
+
+async function searchIds(client, destination, offset) {
+  const page = await client.query(
+    `select search_listings->>'id' as id,
+            (search_listings->>'score')::int as score,
+            search_listings->'reasons' as reasons
+     from public.search_listings('Jayanagar 4th Block', $1, $2::date, 3, 'ANY', 1, 'ANY', null, 50, $3)`,
+    [destination, date, offset],
+  );
+  return page.rows;
+}
+
+for (const [query, id] of looseIds) {
+  const rows = [];
+  for (let offset = 0; offset <= 500; offset += 50) {
+    const page = await searchIds(browser, query, offset);
+    rows.push(...page);
+    if (page.length < 50) break;
+  }
+  const hit = rows.find((row) => row.id === id);
+  const reasons = hit ? hit.reasons : [];
+  check(
+    `find keeps ${query} when the label does not resolve`,
+    hit != null && hit.score >= 40 && reasons[0] === 'Same destination',
+    hit ? `${hit.score} ${JSON.stringify(reasons)}` : `${rows.length} rows`,
+  );
+}
+
+const hostelRide = await publishRoute(ids.riderA, 'Jayanagar 4th Block', 'DSCE Hostel');
+const campusRide = await publishRoute(ids.riderA, 'Jayanagar 4th Block', 'DSCE campus');
+const gateRide = await publishRoute(ids.riderA, 'DSCE back gate', 'Majestic');
+for (const [destination, absent] of [
+  ['Airport Road', airportRide],
+  ['hotel', hostelRide],
+  ['college road', campusRide],
+  ['airport road junction', airportRide],
+]) {
+  const rows = [];
+  for (let offset = 0; offset <= 500; offset += 50) {
+    const page = await searchIds(browser, destination, offset);
+    rows.push(...page);
+    if (page.length < 50) break;
+  }
+  check(
+    `find for ${destination} leaves the other place out`,
+    !rows.some((row) => row.id === absent),
+    `${rows.length} rows`,
+  );
+}
+const hostelRows = [];
+for (let offset = 0; offset <= 500; offset += 50) {
+  const page = await searchIds(browser, 'DSCE hostel gate', offset);
+  hostelRows.push(...page);
+  if (page.length < 50) break;
+}
+check(
+  'DSCE hostel gate finds the hostel only',
+  hostelRows.some((row) => row.id === hostelRide) && !hostelRows.some((row) => row.id === campusRide),
+  hostelRows.map((row) => row.id).join(','),
+);
+const pickupRows = [];
+for (let offset = 0; offset <= 500; offset += 50) {
+  const page = await browser.query(
+    `select search_listings->>'id' as id, search_listings->'reasons' as reasons
+     from public.search_listings('dsce', 'majestic', $1::date, 3, 'ANY', 1, 'ANY', null, 50, $2)`,
+    [date, offset],
+  );
+  pickupRows.push(...page.rows);
+  if (page.rows.length < 50) break;
+}
+const pickup = pickupRows.find((row) => row.id === gateRide);
+check(
+  'a loose pickup still scores as the same point',
+  pickup != null && pickup.reasons.includes('Same pickup point'),
+  pickup ? JSON.stringify(pickup.reasons) : `${pickupRows.length} rows`,
+);
 await finish(browser, false);
 
 const extProbeName = 'zoomies_ext_probe';
