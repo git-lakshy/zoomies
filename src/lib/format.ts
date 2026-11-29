@@ -113,6 +113,16 @@ export function formatMoney(value?: number | null): string {
   return value == null ? 'Free' : `₹${value}`;
 }
 
+/** OPEN → "Open", and the other listing statuses in the same words. */
+export function statusWord(status: string): string {
+  if (status === 'OPEN') return 'Open';
+  if (status === 'FULL') return 'Full';
+  if (status === 'CLOSED') return 'Closed';
+  if (status === 'CANCELLED') return 'Cancelled';
+  if (status === 'COMPLETED') return 'Completed';
+  return status;
+}
+
 /** First name for greetings. */
 export function firstName(fullName: string): string {
   return fullName.trim().split(/\s+/)[0] ?? fullName;

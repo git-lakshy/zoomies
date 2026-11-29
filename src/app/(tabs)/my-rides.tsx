@@ -7,7 +7,7 @@ import { Screen } from '@/components/layout/screen';
 import { RideRow } from '@/components/listing/ride-row';
 import { Button, Chip, EmptyState, ErrorState, SkeletonRows, Text } from '@/components/ui';
 import { colors, radius, spacing } from '@/constants/theme';
-import { departureHasPassed, formatClock, formatJourneyDate, formatMoney } from '@/lib/format';
+import { departureHasPassed, formatClock, formatJourneyDate, formatMoney, statusWord } from '@/lib/format';
 import { loadListingsByIds, loadMyMemberships, loadOwnedListings, loadStudents } from '@/lib/rides';
 import type { StudentProfile, TravelListing } from '@/types/domain';
 
@@ -129,17 +129,7 @@ export default function MyRidesScreen() {
                 </Text>
                 <View style={styles.heroMeta}>
                   <Text variant="caption" color="secondary">
-                    {hero.status === 'OPEN'
-                      ? 'Open'
-                      : hero.status === 'FULL'
-                        ? 'Full'
-                        : hero.status === 'CLOSED'
-                          ? 'Closed'
-                          : hero.status === 'CANCELLED'
-                            ? 'Cancelled'
-                            : hero.status === 'COMPLETED'
-                              ? 'Completed'
-                              : hero.status}
+                    {statusWord(hero.status)}
                   </Text>
                   <Text variant="meta" color="success">
                     {formatMoney(hero.listingType === 'OFFER' ? hero.expectedContribution : null)}

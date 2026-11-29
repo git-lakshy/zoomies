@@ -40,6 +40,7 @@ import {
   formatJourneyDate,
   formatLongDate,
   formatMoney,
+  statusWord,
 } from '@/lib/format';
 import { groupNotes } from '@/lib/notes';
 import type { ListingRecord } from '@/lib/map';
@@ -473,15 +474,6 @@ function Actions({ disabled = false }: { disabled?: boolean }) {
       </View>
     </View>
   );
-}
-
-function statusWord(status: string): string {
-  if (status === 'OPEN') return 'Open';
-  if (status === 'FULL') return 'Full';
-  if (status === 'CLOSED') return 'Closed';
-  if (status === 'CANCELLED') return 'Cancelled';
-  if (status === 'COMPLETED') return 'Completed';
-  return status;
 }
 
 function rideRole(listing: TravelListing, mine: boolean): string {

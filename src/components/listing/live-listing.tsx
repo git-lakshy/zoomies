@@ -17,7 +17,7 @@ import {
   Text,
 } from '@/components/ui';
 import { colors, radius, spacing } from '@/constants/theme';
-import { countLabel, departureHasPassed, formatClock, formatFullDate, formatMoney } from '@/lib/format';
+import { countLabel, departureHasPassed, formatClock, formatFullDate, formatMoney, statusWord } from '@/lib/format';
 import type { ListingDetail, ListingRecord } from '@/lib/map';
 import {
   addComment,
@@ -296,17 +296,7 @@ export function LiveListing({ id }: { id: string }) {
               {listing.destination}
             </Text>
             <Text variant="caption" color="secondary">
-              {listing.status === 'OPEN'
-                ? 'Open'
-                : listing.status === 'FULL'
-                  ? 'Full'
-                  : listing.status === 'CLOSED'
-                    ? 'Closed'
-                    : listing.status === 'CANCELLED'
-                      ? 'Cancelled'
-                      : listing.status === 'COMPLETED'
-                        ? 'Completed'
-                        : listing.status}
+              {statusWord(listing.status)}
             </Text>
           </View>
         </View>
