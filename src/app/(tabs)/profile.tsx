@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { useAuth } from '@/components/auth/auth-provider';
@@ -16,6 +16,12 @@ import {
 } from '@/components/ui';
 import { colors, spacing } from '@/constants/theme';
 import { authErrorMessage } from '@/lib/auth';
+import {
+  loadMyMemberships,
+  loadNotifications,
+  loadOwnedListings,
+  type NoteRow,
+} from '@/lib/rides';
 
 export default function ProfileScreen() {
   const router = useRouter();
@@ -24,6 +30,30 @@ export default function ProfileScreen() {
   const [confirmVisible, setConfirmVisible] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [given, setGiven] = useState(0);
+  const [taken, setTaken] = useState(0);
+  const [posts, setPosts] = useState(0);
+  const [activity, setActivity] = useState<{ note: NoteRow; count: number }[]>([]);
+
+  const loadStats = useCallback(async () => {
+    if (!profile) return;
+    const [owned, memberships, notes] = await Promise.all([
+      loadOwnedListings(profile.id),
+      loadMyMemberships(profile.id),
+      loadNotifications(),
+    ]);
+    setGiven(owned.filter((listing) => listing.listingType === 'OFFER').length);
+    setTaken(memberships.filter((row) => row.status === 'ACTIVE' || row.status === 'LEFT').length);
+    setPosts(owned.length);
+    setActivity(groupNotes(notes).slice(0, 4));
+  }, [profile]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      loadStats().catch(() => undefined);
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [loadStats]);
 
   const displayName = profile?.fullName ?? session?.user.email?.split('@')[0] ?? 'Student';
   const email = profile?.email ?? session?.user.email ?? '';
@@ -60,6 +90,13 @@ export default function ProfileScreen() {
               <Text variant="caption" color="muted" numberOfLines={1}>
                 {email}
               </Text>
+              {profile?.course || profile?.year != null ? (
+                <Text variant="caption" color="secondary" numberOfLines={1}>
+                  {[profile.course, profile.year != null ? `Year ${profile.year}` : null]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </Text>
+              ) : null}
             </View>
           </View>
 
@@ -69,6 +106,29 @@ export default function ProfileScreen() {
             icon="shield-checkmark-outline"
             style={styles.badge}
           />
+
+          <View style={styles.stats}>
+            <Stat value={String(given)} label="Rides given" />
+            <Stat value={String(taken)} label="Rides taken" />
+            <Stat value={String(posts)} label="Posts" />
+          </View>
+
+          {activity.length > 0 ? (
+            <View style={styles.activity}>
+              <Text variant="label">Recent</Text>
+              {activity.map(({ note, count }) => (
+                <View key={note.id}>
+                  <Text variant="bodySm">
+                    {note.title}
+                    {count > 1 ? ` · ${count}` : ''}
+                  </Text>
+                  <Text variant="caption" color="muted" numberOfLines={1}>
+                    {note.body}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          ) : null}
 
           {error ? (
             <Text variant="caption" color="danger" style={styles.error}>
@@ -145,6 +205,27 @@ export default function ProfileScreen() {
   );
 }
 
+function Stat({ value, label }: { value: string; label: string }) {
+  return (
+    <View style={styles.stat}>
+      <Text variant="h3">{value}</Text>
+      <Text variant="caption" color="muted">
+        {label}
+      </Text>
+    </View>
+  );
+}
+
+function groupNotes(notes: NoteRow[]): { note: NoteRow; count: number }[] {
+  const groups: { note: NoteRow; count: number }[] = [];
+  for (const note of notes) {
+    const last = groups[groups.length - 1];
+    if (last && last.note.title === note.title) last.count += 1;
+    else groups.push({ note, count: 1 });
+  }
+  return groups;
+}
+
 const styles = StyleSheet.create({
   accountCard: {
     gap: spacing[3],
@@ -171,6 +252,17 @@ const styles = StyleSheet.create({
   },
   demoCopy: {
     maxWidth: 340,
+  },
+  stats: {
+    flexDirection: 'row',
+    gap: spacing[4],
+  },
+  stat: {
+    flex: 1,
+    gap: 2,
+  },
+  activity: {
+    gap: spacing[2],
   },
   menu: {
     marginTop: spacing[5],

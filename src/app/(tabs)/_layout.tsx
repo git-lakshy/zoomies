@@ -7,14 +7,14 @@ import { useAuth } from '@/components/auth/auth-provider';
 import { LoadingState } from '@/components/ui';
 import { colors, fonts } from '@/constants/theme';
 import { unreadMessageCount } from '@/data/mock';
-import { unreadCounts } from '@/lib/rides';
+import { subscribeNotifications, unreadCounts } from '@/lib/rides';
 
 export default function TabsLayout() {
   const { session, profile, isProfileLoading } = useAuth();
   const [messages, setMessages] = useState(0);
 
   useEffect(() => {
-    if (!session) return;
+    if (!session || !profile) return;
     let live = true;
     const pull = () => {
       unreadCounts()
@@ -24,12 +24,12 @@ export default function TabsLayout() {
         .catch(() => undefined);
     };
     pull();
-    const timer = setInterval(pull, 20000);
+    const stop = subscribeNotifications(profile.id, pull);
     return () => {
       live = false;
-      clearInterval(timer);
+      stop();
     };
-  }, [session]);
+  }, [session, profile]);
 
   // Demo mode (no session) stays available for design review. A real session
   // may only reach the dashboard once its profile is verified.

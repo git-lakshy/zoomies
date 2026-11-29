@@ -5,10 +5,11 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { useAuth } from '@/components/auth/auth-provider';
 import { Screen } from '@/components/layout/screen';
 import { RideRow } from '@/components/listing/ride-row';
-import { EmptyState, ErrorState, LoadingState, SearchInput, Text } from '@/components/ui';
+import { Button, Chip, EmptyState, ErrorState, LoadingState, SearchInput, Text } from '@/components/ui';
+import { CAMPUS_SPOTS } from '@/constants/places';
 import { colors, spacing } from '@/constants/theme';
 import { getCreator, listings, MOCK_NOTICE } from '@/data/mock';
-import { browseRides } from '@/lib/rides';
+import { browseRides, toggleInterest } from '@/lib/rides';
 import type { FeedSort } from '@/types/domain';
 import type { ListingRecord } from '@/lib/map';
 
@@ -28,20 +29,42 @@ export default function ExploreScreen() {
   const [query, setQuery] = useState('');
   const [rows, setRows] = useState<ListingRecord[]>([]);
   const [loading, setLoading] = useState(Boolean(session));
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [hasMore, setHasMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const pageSize = 20;
 
   const load = useCallback(async () => {
     if (!session) return;
     setLoading(true);
     setError(null);
     try {
-      setRows(await browseRides(sort, type, query.trim()));
+      const page = await browseRides(sort, type, query.trim(), { limit: pageSize, offset: 0 });
+      setRows(page);
+      setHasMore(page.length === pageSize);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Could not load the board');
     } finally {
       setLoading(false);
     }
   }, [session, sort, type, query]);
+
+  const loadMore = async () => {
+    if (!session || loadingMore) return;
+    setLoadingMore(true);
+    try {
+      const page = await browseRides(sort, type, query.trim(), {
+        limit: pageSize,
+        offset: rows.length,
+      });
+      setRows((current) => [...current, ...page]);
+      setHasMore(page.length === pageSize);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Could not load the board');
+    } finally {
+      setLoadingMore(false);
+    }
+  };
 
   useEffect(() => {
     const timer = setTimeout(load, query ? 250 : 0);
@@ -57,6 +80,16 @@ export default function ExploreScreen() {
       </Text>
       <Text variant="h2">Leaving campus</Text>
       <SearchInput value={query} onChangeText={setQuery} placeholder="Airport, Majestic, Mysuru" />
+      <View style={styles.spots}>
+        {CAMPUS_SPOTS.map((spot) => (
+          <Chip
+            key={spot}
+            label={spot}
+            selected={query === spot}
+            onPress={() => setQuery((current) => (current === spot ? '' : spot))}
+          />
+        ))}
+      </View>
 
       <View style={styles.filters}>
         {SORTS.map((item) => (
@@ -112,12 +145,42 @@ export default function ExploreScreen() {
               key={row.listing.id}
               listing={row.listing}
               name={row.creator.fullName}
+              course={row.creator.course}
+              year={row.creator.year}
+              avatarUrl={row.creator.avatarUrl}
               interest={row.interestCount}
+              interested={row.viewerInterested}
               comments={row.commentCount}
               onPress={() => open(row.listing.id)}
+              onInterest={() => {
+                const next = !row.viewerInterested;
+                setRows((current) =>
+                  current.map((item) =>
+                    item.listing.id === row.listing.id
+                      ? {
+                          ...item,
+                          viewerInterested: next,
+                          interestCount: Math.max(0, item.interestCount + (next ? 1 : -1)),
+                        }
+                      : item,
+                  ),
+                );
+                if (!session) return;
+                toggleInterest(row.listing.id, next, session.user.id).catch(() => {
+                  void load();
+                });
+              }}
             />
           ))
         : null}
+      {session && !loading && !error && hasMore ? (
+        <Button
+          label={loadingMore ? 'Loading…' : 'More posts'}
+          variant="secondary"
+          loading={loadingMore}
+          onPress={loadMore}
+        />
+      ) : null}
     </Screen>
   );
 }
@@ -142,5 +205,11 @@ const styles = StyleSheet.create({
   },
   notice: {
     marginBottom: spacing[2],
+  },
+  spots: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing[2],
+    marginTop: spacing[3],
   },
 });

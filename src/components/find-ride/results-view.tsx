@@ -8,6 +8,7 @@ import { TRANSPORT_OPTIONS } from '@/components/find-ride/transport-options';
 import { Screen } from '@/components/layout/screen';
 import { RideRow } from '@/components/listing/ride-row';
 import {
+  Button,
   Chip,
   EmptyState,
   ErrorState,
@@ -47,6 +48,8 @@ export function ResultsView({ query }: { query: RideSearchQuery }) {
   const [verifiedOnly, setVerifiedOnly] = useState(false);
   const [sort, setSort] = useState<ResultSort>('MATCH');
   const [attempt, setAttempt] = useState(0);
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const searchKey = [
     query.origin,
     query.destination,
@@ -65,9 +68,11 @@ export function ResultsView({ query }: { query: RideSearchQuery }) {
     const timer = setTimeout(() => {
       setLoading(true);
       setError(null);
-      searchRides(query)
+      searchRides(query, { limit: 20, offset: 0 })
         .then((found) => {
-          if (live) setRows(found);
+          if (!live) return;
+          setRows(found);
+          setHasMore(found.length === 20);
         })
         .catch((caught) => {
           if (live) setError(caught instanceof Error ? caught.message : 'Search failed');
@@ -208,6 +213,25 @@ export function ResultsView({ query }: { query: RideSearchQuery }) {
                 onPress={() => open(row.listing.id)}
               />
             ))}
+            {session && hasMore ? (
+              <Button
+                label="More results"
+                variant="secondary"
+                loading={loadingMore}
+                onPress={() => {
+                  setLoadingMore(true);
+                  searchRides(query, { limit: 20, offset: rows.length })
+                    .then((found) => {
+                      setRows((current) => [...current, ...found]);
+                      setHasMore(found.length === 20);
+                    })
+                    .catch((caught) => {
+                      setError(caught instanceof Error ? caught.message : 'Search failed');
+                    })
+                    .finally(() => setLoadingMore(false));
+                }}
+              />
+            ) : null}
           </>
         ) : null}
 

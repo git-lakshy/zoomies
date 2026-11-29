@@ -4,7 +4,8 @@ import { StyleSheet, View } from 'react-native';
 
 import { useAuth } from '@/components/auth/auth-provider';
 import { Screen } from '@/components/layout/screen';
-import { Button, Input, OptionGroup, QuantityStepper, ScreenHeader, Text } from '@/components/ui';
+import { Button, Chip, Input, OptionGroup, QuantityStepper, ScreenHeader, Text } from '@/components/ui';
+import { CAMPUS_SPOTS } from '@/constants/places';
 import { spacing } from '@/constants/theme';
 import { dateOnlyFromOffset, formatFullDate } from '@/lib/format';
 import { publishLooking, publishOffer } from '@/lib/rides';
@@ -170,6 +171,11 @@ export function PostWizard({ mode }: { mode: Mode }) {
               placeholder="Airport, Majestic, home"
               autoCapitalize="words"
             />
+            <View style={styles.spots}>
+              {CAMPUS_SPOTS.map((spot) => (
+                <Chip key={spot} label={spot} onPress={() => setDestination(spot)} />
+              ))}
+            </View>
             <OptionGroup
               label="How"
               options={
@@ -308,6 +314,11 @@ const styles = StyleSheet.create({
   page: {
     gap: spacing[4],
     marginTop: spacing[4],
+  },
+  spots: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing[2],
   },
   review: {
     gap: spacing[2],

@@ -29,15 +29,18 @@ import {
   MOCK_NOTICE,
   unreadNotificationCount,
 } from '@/data/mock';
-import { firstName, formatLongDate } from '@/lib/format';
+import { countLabel, firstName, formatLongDate } from '@/lib/format';
 import type { ListingRecord } from '@/lib/map';
 import {
   loadListingsByIds,
   loadMyMemberships,
+  loadMyRequests,
   loadNotifications,
   loadOwnedListings,
+  loadStudents,
   suggestMatches,
   type NoteRow,
+  type RideRequestRow,
 } from '@/lib/rides';
 import type { TravelListing } from '@/types/domain';
 
@@ -54,6 +57,8 @@ function LiveHome() {
   const [joined, setJoined] = useState<TravelListing[]>([]);
   const [suggestions, setSuggestions] = useState<ListingRecord[]>([]);
   const [notes, setNotes] = useState<NoteRow[]>([]);
+  const [requests, setRequests] = useState<RideRequestRow[]>([]);
+  const [names, setNames] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -62,19 +67,27 @@ function LiveHome() {
     setLoading(true);
     setError(null);
     try {
-      const [mine, memberships, inboxNotes] = await Promise.all([
+      const [mine, memberships, inboxNotes, incoming] = await Promise.all([
         loadOwnedListings(profile.id),
         loadMyMemberships(profile.id),
         loadNotifications(),
+        loadMyRequests(),
       ]);
       const active = memberships.filter((row) => row.status === 'ACTIVE');
       const joinedListings = await loadListingsByIds(active.map((row) => row.listingId));
+      const ownedIds = new Set(mine.map((listing) => listing.id));
+      const pending = incoming.filter(
+        (row) => row.status === 'PENDING' && ownedIds.has(row.listingId),
+      );
+      const people = await loadStudents(pending.map((row) => row.requesterId));
       const seed = mine.find((listing) => listing.status === 'OPEN') ?? joinedListings[0];
       const suggested = seed ? await suggestMatches(seed.id).catch(() => []) : [];
       setOwned(mine);
       setJoined(joinedListings);
       setSuggestions(suggested.slice(0, 3));
-      setNotes(inboxNotes.slice(0, 4));
+      setNotes(inboxNotes);
+      setRequests(pending);
+      setNames(Object.fromEntries(people.map((person) => [person.id, person.fullName])));
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Could not load home');
     } finally {
@@ -87,10 +100,14 @@ function LiveHome() {
     return () => clearTimeout(timer);
   }, [load]);
 
-  const upcoming = [...owned, ...joined].filter((listing) =>
-    ['OPEN', 'FULL', 'CLOSED'].includes(listing.status),
-  );
+  const upcoming = [...owned, ...joined]
+    .filter((listing) => ['OPEN', 'FULL', 'CLOSED'].includes(listing.status))
+    .sort((a, b) =>
+      `${a.departureDate}${a.departureTime}`.localeCompare(`${b.departureDate}${b.departureTime}`),
+    );
+  const next = upcoming[0];
   const unread = notes.filter((note) => !note.readAt).length;
+  const latest = groupNotes(notes).slice(0, 4);
 
   return (
     <Screen scroll edges={['top']} contentContainerStyle={styles.content}>
@@ -100,6 +117,50 @@ function LiveHome() {
       {error ? <ErrorState title="Could not load home" message={error} onRetry={load} /> : null}
       {!loading && !error ? (
         <>
+          <View style={styles.section}>
+            <SectionHeader title="Next ride" />
+            {next ? (
+              <RideRow
+                listing={next}
+                detail={next.creatorId === profile?.id ? 'Hosting' : 'You have a seat'}
+                onPress={() => router.push({ pathname: '/listing/[id]', params: { id: next.id } })}
+              />
+            ) : (
+              <Text variant="bodySm" color="muted">
+                No ride on the calendar.
+              </Text>
+            )}
+          </View>
+          <View style={styles.section}>
+            <SectionHeader title="Needs you" />
+            {requests.length === 0 ? (
+              <Text variant="bodySm" color="muted">
+                No open requests.
+              </Text>
+            ) : (
+              requests.map((request) => {
+                const listing = owned.find((item) => item.id === request.listingId);
+                const who = names[request.requesterId] ?? 'A student';
+                return (
+                  <Pressable
+                    key={request.id}
+                    accessibilityRole="button"
+                    onPress={() =>
+                      router.push({ pathname: '/listing/[id]', params: { id: request.listingId } })
+                    }
+                    style={styles.note}
+                  >
+                    <Text variant="label">
+                      {who} asked for {countLabel(request.passengerCount, 'seat')}
+                    </Text>
+                    <Text variant="bodySm" color="secondary">
+                      {listing ? `${listing.origin} → ${listing.destination}` : 'Your ride'}
+                    </Text>
+                  </Pressable>
+                );
+              })
+            )}
+          </View>
           <View style={styles.section}>
             <SectionHeader
               title="On your routes"
@@ -157,14 +218,17 @@ function LiveHome() {
               actionLabel="Alerts"
               onAction={() => router.push('/notifications')}
             />
-            {notes.length === 0 ? (
+            {latest.length === 0 ? (
               <Text variant="bodySm" color="muted">
                 No requests or messages yet.
               </Text>
             ) : (
-              notes.map((note) => (
+              latest.map(({ note, count }) => (
                 <View key={note.id} style={styles.note}>
-                  <Text variant="label">{note.title}</Text>
+                  <Text variant="label">
+                    {note.title}
+                    {count > 1 ? ` · ${count}` : ''}
+                  </Text>
                   <Text variant="bodySm" color="secondary" numberOfLines={2}>
                     {note.body}
                   </Text>
@@ -176,6 +240,16 @@ function LiveHome() {
       ) : null}
     </Screen>
   );
+}
+
+function groupNotes(notes: NoteRow[]): { note: NoteRow; count: number }[] {
+  const groups: { note: NoteRow; count: number }[] = [];
+  for (const note of notes) {
+    const last = groups[groups.length - 1];
+    if (last && last.note.title === note.title) last.count += 1;
+    else groups.push({ note, count: 1 });
+  }
+  return groups;
 }
 
 function PreviewHome() {

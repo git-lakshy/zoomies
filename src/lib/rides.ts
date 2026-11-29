@@ -1,7 +1,7 @@
 import type { RealtimeChannel } from '@supabase/supabase-js';
 
 import { mapProfileRow } from '@/lib/auth';
-import { db, rpc } from '@/lib/db';
+import { db, rpc, throwDb } from '@/lib/db';
 import {
   mapDetail,
   mapListingPayload,
@@ -22,7 +22,10 @@ function records(data: unknown): ListingRecord[] {
   return data.map((item) => mapListingPayload(item as Record<string, unknown>));
 }
 
-export async function searchRides(query: RideSearchQuery): Promise<ListingRecord[]> {
+export async function searchRides(
+  query: RideSearchQuery,
+  page?: { limit?: number; offset?: number },
+): Promise<ListingRecord[]> {
   const data = await rpc<unknown>('search_listings', {
     p_origin: query.origin,
     p_destination: query.destination,
@@ -32,6 +35,8 @@ export async function searchRides(query: RideSearchQuery): Promise<ListingRecord
     p_travellers: query.travellers,
     p_transport: query.transport,
     p_max_budget: query.maxBudget,
+    p_limit: page?.limit ?? 20,
+    p_offset: page?.offset ?? 0,
   });
   return records(data);
 }
@@ -40,11 +45,23 @@ export async function browseRides(
   sort: FeedSort,
   type: 'ALL' | 'OFFER' | 'LOOKING',
   query: string,
+  page?: {
+    limit?: number;
+    offset?: number;
+    before?: string | null;
+    hot?: number | null;
+    beforeId?: string | null;
+  },
 ): Promise<ListingRecord[]> {
   const data = await rpc<unknown>('browse_listings', {
     p_sort: sort,
     p_type: type,
     p_query: query,
+    p_limit: page?.limit ?? 20,
+    p_offset: page?.offset ?? 0,
+    p_before: page?.before ?? null,
+    p_hot: page?.hot ?? null,
+    p_before_id: page?.beforeId ?? null,
   });
   return records(data);
 }
@@ -132,7 +149,7 @@ export async function toggleInterest(
     const { error } = await client
       .from('listing_interest')
       .insert({ listing_id: listingId, user_id: userId });
-    if (error) throw new Error(error.message);
+    if (error) throwDb(error);
     return;
   }
   const { error } = await client
@@ -140,7 +157,7 @@ export async function toggleInterest(
     .delete()
     .eq('listing_id', listingId)
     .eq('user_id', userId);
-  if (error) throw new Error(error.message);
+  if (error) throwDb(error);
 }
 
 export async function addComment(
@@ -157,7 +174,7 @@ export async function addComment(
       body: body.trim(),
       parent_id: parentId ?? null,
     });
-  if (error) throw new Error(error.message);
+  if (error) throwDb(error);
 }
 
 export interface RideRequestRow {
@@ -182,7 +199,7 @@ export async function loadOwnedListings(userId: string): Promise<TravelListing[]
     .select('*')
     .eq('creator_id', userId)
     .order('departure_date', { ascending: true });
-  if (error) throw new Error(error.message);
+  if (error) throwDb(error);
   return ((data ?? []) as Record<string, unknown>[]).map(mapListingRow);
 }
 
@@ -191,7 +208,7 @@ export async function loadMyRequests(): Promise<RideRequestRow[]> {
     .from('join_requests')
     .select('id, listing_id, requester_id, passenger_count, message, status, created_at')
     .order('created_at', { ascending: false });
-  if (error) throw new Error(error.message);
+  if (error) throwDb(error);
   return ((data ?? []) as Record<string, unknown>[]).map((row) => ({
     id: String(row.id),
     listingId: String(row.listing_id),
@@ -208,7 +225,7 @@ export async function loadMyMemberships(userId: string): Promise<MembershipRow[]
     .from('ride_members')
     .select('listing_id, seats_reserved, membership_status')
     .eq('user_id', userId);
-  if (error) throw new Error(error.message);
+  if (error) throwDb(error);
   return ((data ?? []) as Record<string, unknown>[]).map((row) => ({
     listingId: String(row.listing_id),
     seatsReserved: Number(row.seats_reserved ?? 1),
@@ -219,7 +236,7 @@ export async function loadMyMemberships(userId: string): Promise<MembershipRow[]
 export async function loadListingsByIds(ids: string[]): Promise<TravelListing[]> {
   if (ids.length === 0) return [];
   const { data, error } = await db().from('travel_listings').select('*').in('id', ids);
-  if (error) throw new Error(error.message);
+  if (error) throwDb(error);
   return ((data ?? []) as Record<string, unknown>[]).map(mapListingRow);
 }
 
@@ -231,7 +248,7 @@ export async function loadStudents(ids: string[]) {
       'id, full_name, email, college_id, profile_image, course, year, bio, verification_status, created_at, show_course, show_year',
     )
     .in('id', ids);
-  if (error) throw new Error(error.message);
+  if (error) throwDb(error);
   return ((data ?? []) as Parameters<typeof mapProfileRow>[0][]).map(mapProfileRow);
 }
 
@@ -255,7 +272,7 @@ export async function loadMessages(conversationId: string): Promise<ChatMessage[
     .select('id, conversation_id, sender_id, body, created_at')
     .eq('conversation_id', conversationId)
     .order('created_at', { ascending: true });
-  if (error) throw new Error(error.message);
+  if (error) throwDb(error);
   return ((data ?? []) as Record<string, unknown>[]).map((row) => ({
     id: String(row.id),
     conversationId: String(row.conversation_id),
@@ -275,7 +292,7 @@ export async function sendMessage(
     sender_id: senderId,
     body: body.trim(),
   });
-  if (error) throw new Error(error.message);
+  if (error) throwDb(error);
 }
 
 export async function markConversationRead(conversationId: string, userId: string): Promise<void> {
@@ -284,7 +301,7 @@ export async function markConversationRead(conversationId: string, userId: strin
     .update({ last_read_at: new Date().toISOString() })
     .eq('conversation_id', conversationId)
     .eq('user_id', userId);
-  if (error) throw new Error(error.message);
+  if (error) throwDb(error);
 }
 
 export interface NoteRow {
@@ -307,7 +324,7 @@ export async function loadNotifications(): Promise<NoteRow[]> {
     )
     .order('created_at', { ascending: false })
     .limit(80);
-  if (error) throw new Error(error.message);
+  if (error) throwDb(error);
   return ((data ?? []) as Record<string, unknown>[]).map((row) => ({
     id: String(row.id),
     type: String(row.type),
@@ -327,7 +344,7 @@ export async function markNotificationRead(id: string): Promise<void> {
     .from('notifications')
     .update({ read_at: new Date().toISOString() })
     .eq('id', id);
-  if (error) throw new Error(error.message);
+  if (error) throwDb(error);
 }
 
 export async function markAllNotificationsRead(): Promise<void> {
@@ -335,7 +352,28 @@ export async function markAllNotificationsRead(): Promise<void> {
     .from('notifications')
     .update({ read_at: new Date().toISOString() })
     .is('read_at', null);
-  if (error) throw new Error(error.message);
+  if (error) throwDb(error);
+}
+
+export function subscribeNotifications(userId: string, onChange: () => void): () => void {
+  const client = db();
+  const channel: RealtimeChannel = client
+    .channel(`zoomies-notes-${userId}`)
+    .on(
+      'postgres_changes',
+      {
+        event: 'INSERT',
+        schema: 'public',
+        table: 'notifications',
+        filter: `user_id=eq.${userId}`,
+      },
+      () => onChange(),
+    )
+    .subscribe();
+
+  return () => {
+    client.removeChannel(channel);
+  };
 }
 
 export function subscribeTable(
@@ -374,7 +412,7 @@ export async function updateProfile(input: {
       show_year: input.showYear,
     })
     .eq('id', (await db().auth.getUser()).data.user?.id ?? '');
-  if (error) throw new Error(error.message);
+  if (error) throwDb(error);
 }
 
 export async function loadBlocks(): Promise<{ id: string; name: string; createdAt: string }[]> {
@@ -382,7 +420,7 @@ export async function loadBlocks(): Promise<{ id: string; name: string; createdA
     .from('blocked_names')
     .select('id, full_name, created_at')
     .order('created_at', { ascending: false });
-  if (error) throw new Error(error.message);
+  if (error) throwDb(error);
   return ((data ?? []) as { id: string; full_name: string; created_at: string }[]).map((row) => ({
     id: row.id,
     name: row.full_name,
@@ -394,12 +432,12 @@ export async function blockUser(blockerId: string, blockedId: string): Promise<v
   const { error } = await db()
     .from('blocks')
     .insert({ blocker_id: blockerId, blocked_id: blockedId });
-  if (error) throw new Error(error.message);
+  if (error) throwDb(error);
 }
 
 export async function unblockUser(blockedId: string): Promise<void> {
   const { error } = await db().from('blocks').delete().eq('blocked_id', blockedId);
-  if (error) throw new Error(error.message);
+  if (error) throwDb(error);
 }
 
 export async function reportUser(input: {
@@ -418,13 +456,13 @@ export async function reportUser(input: {
       reason: input.reason,
       description: input.description.trim() || null,
     });
-  if (error) throw new Error(error.message);
+  if (error) throwDb(error);
 }
 
 export async function unreadCounts(): Promise<{ messages: number; notes: number }> {
-  const [threads, notes] = await Promise.all([loadInbox(), loadNotifications()]);
+  const data = await rpc<{ messages?: number; notes?: number } | null>('unread_counts');
   return {
-    messages: threads.reduce((sum, thread) => sum + thread.unread, 0),
-    notes: notes.filter((note) => !note.readAt).length,
+    messages: Number(data?.messages ?? 0),
+    notes: Number(data?.notes ?? 0),
   };
 }

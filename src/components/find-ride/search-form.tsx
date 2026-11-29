@@ -7,6 +7,7 @@ import { Screen } from '@/components/layout/screen';
 import {
   Button,
   Card,
+  Chip,
   IconButton,
   Input,
   OptionGroup,
@@ -16,6 +17,7 @@ import {
   ToggleRow,
   type OptionGroupOption,
 } from '@/components/ui';
+import { CAMPUS_SPOTS } from '@/constants/places';
 import { APP } from '@/constants/config';
 import { colors, spacing } from '@/constants/theme';
 import { dateOnlyFromOffset, formatFullDate, formatJourneyDate } from '@/lib/format';
@@ -216,6 +218,11 @@ export function SearchForm({ onSearch }: SearchFormProps) {
               autoCapitalize="words"
               returnKeyType="done"
             />
+            <View style={styles.spots}>
+              {CAMPUS_SPOTS.map((spot) => (
+                <Chip key={spot} label={spot} onPress={() => setDestination(spot)} />
+              ))}
+            </View>
           </View>
         </Card>
 
@@ -307,6 +314,11 @@ const styles = StyleSheet.create({
   },
   inputStack: {
     gap: spacing[4],
+  },
+  spots: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing[2],
   },
   footer: {
     gap: spacing[2],

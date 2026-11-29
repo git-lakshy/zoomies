@@ -1,28 +1,38 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { Text } from '@/components/ui';
+import { Avatar, Text } from '@/components/ui';
 import { colors, spacing } from '@/constants/theme';
-import { formatClock, formatJourneyDate, formatMoney } from '@/lib/format';
+import { countLabel, formatClock, formatJourneyDate, formatMoney } from '@/lib/format';
 import type { TravelListing } from '@/types/domain';
 
 export interface RideRowProps {
   listing: TravelListing;
   name?: string;
+  course?: string | null;
+  year?: number | null;
+  avatarUrl?: string | null;
   score?: number;
   interest?: number;
+  interested?: boolean;
   comments?: number;
   detail?: string;
   onPress?: () => void;
+  onInterest?: () => void;
 }
 
 export function RideRow({
   listing,
   name,
+  course,
+  year,
+  avatarUrl,
   score,
   interest,
+  interested,
   comments,
   detail,
   onPress,
+  onInterest,
 }: RideRowProps) {
   const offer = listing.listingType === 'OFFER';
   const rail = offer ? colors.offer : colors.looking;
@@ -30,37 +40,42 @@ export function RideRow({
   const seats = offer
     ? `${listing.seatsAvailable}/${listing.totalSeats} seats`
     : `${listing.travellerCount} going`;
-  const chatter = [
-    interest != null && interest > 0 ? `${interest} in` : null,
-    comments != null && comments > 0 ? `${comments} replies` : null,
-  ]
-    .filter(Boolean)
-    .join(' · ');
+  const courseLine = [course, year != null ? `Year ${year}` : null].filter(Boolean).join(' · ');
 
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`${listing.origin} to ${listing.destination}`}
-      onPress={onPress}
-      style={({ pressed }) => [styles.row, pressed ? { opacity: 0.6 } : null]}
-    >
+    <View style={styles.row}>
       <View style={[styles.rail, { backgroundColor: rail }]} />
-      <View style={styles.body}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${listing.origin} to ${listing.destination}`}
+        onPress={onPress}
+        style={({ pressed }) => [styles.body, pressed ? { opacity: 0.6 } : null]}
+      >
         <View style={styles.top}>
-          <Text variant="bodyStrong" numberOfLines={1} style={styles.route}>
-            {listing.origin}
-            <Text variant="body" color="muted">
-              {'  →  '}
-            </Text>
-            {listing.destination}
-          </Text>
+          {name ? <Avatar name={name} uri={avatarUrl} size={36} /> : null}
+          <View style={styles.identity}>
+            {name ? (
+              <Text variant="bodyStrong" numberOfLines={1}>
+                {name}
+              </Text>
+            ) : null}
+            {courseLine ? (
+              <Text variant="caption" color="muted" numberOfLines={1}>
+                {courseLine}
+              </Text>
+            ) : null}
+          </View>
           <Text variant="meta">{formatClock(listing.departureTime)}</Text>
         </View>
+        <Text variant="bodyStrong">{listing.origin}</Text>
+        <Text variant="body" color="secondary">
+          {listing.destination}
+        </Text>
         <View style={styles.bottom}>
-          <Text variant="caption" color="secondary" numberOfLines={1} style={styles.meta}>
+          <Text variant="caption" color="secondary" style={styles.meta}>
             {offer ? 'Offer' : 'Looking'} · {formatJourneyDate(listing.departureDate)} · {seats}
-            {name ? ` · ${name}` : ''}
             {detail ? ` · ${detail}` : ''}
+            {score != null ? ` · ${score}% match` : ''}
           </Text>
           <Text variant="meta" color={offer ? 'success' : 'primary'}>
             {fare == null ? '—' : formatMoney(fare)}
@@ -71,40 +86,59 @@ export function RideRow({
             Not a confirmed ride
           </Text>
         ) : null}
-        {score != null || chatter ? (
+      </Pressable>
+      {onInterest ? (
+        <View style={styles.chatter}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={countLabel(interest ?? 0, 'interested', 'interested')}
+            onPress={onInterest}
+            style={styles.interest}
+          >
+            <Text variant="label" color={interested ? 'accent' : 'secondary'}>
+              {interested ? '▲' : '△'} {countLabel(interest ?? 0, 'interested', 'interested')}
+            </Text>
+          </Pressable>
           <Text variant="caption" color="muted">
-            {[score != null ? `${score}% match` : null, chatter || null]
-              .filter(Boolean)
-              .join(' · ')}
+            {countLabel(comments ?? 0, 'reply', 'replies')}
           </Text>
-        ) : null}
-      </View>
-    </Pressable>
+        </View>
+      ) : comments != null && comments > 0 ? (
+        <Text variant="caption" color="muted">
+          {countLabel(comments, 'reply', 'replies')}
+        </Text>
+      ) : null}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   row: {
-    flexDirection: 'row',
-    gap: spacing[3],
+    position: 'relative',
+    gap: spacing[2],
     paddingVertical: spacing[3],
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.border,
   },
   rail: {
+    position: 'absolute',
+    left: 0,
+    top: spacing[3],
+    bottom: spacing[3],
     width: 3,
     borderRadius: 2,
   },
   body: {
     flex: 1,
     gap: 2,
+    paddingLeft: spacing[3],
   },
   top: {
     flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: spacing[3],
+    alignItems: 'center',
+    gap: spacing[2],
   },
-  route: {
+  identity: {
     flex: 1,
   },
   bottom: {
@@ -114,5 +148,15 @@ const styles = StyleSheet.create({
   },
   meta: {
     flex: 1,
+  },
+  chatter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing[4],
+    paddingLeft: spacing[3],
+  },
+  interest: {
+    minHeight: 36,
+    justifyContent: 'center',
   },
 });
