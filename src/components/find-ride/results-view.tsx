@@ -18,7 +18,8 @@ import {
   Text,
   type OptionGroupOption,
 } from '@/components/ui';
-import { spacing } from '@/constants/theme';
+import { foldPlace, PLACES, resolvePlace } from '@/constants/places';
+import { colors, radius, spacing } from '@/constants/theme';
 import { listings, MOCK_NOTICE, studentsById } from '@/data/mock';
 import { formatJourneyDate } from '@/lib/format';
 import type { ListingRecord } from '@/lib/map';
@@ -31,6 +32,17 @@ import {
   type RideSearchQuery,
   type TransportFilter,
 } from '@/lib/search';
+
+function spelledMatch(typed: string): string | null {
+  const trimmed = typed.trim();
+  if (!trimmed) return null;
+  const id = resolvePlace(trimmed);
+  const place = PLACES.find((item) => item.id === id);
+  if (!place || foldPlace(trimmed) === foldPlace(place.name)) return null;
+  const codes = place.aliases.filter((alias) => alias.length <= 3).map((alias) => alias.toUpperCase());
+  const suffix = codes.length > 0 ? ` (${codes.join(', ')})` : '';
+  return `You typed '${trimmed}'. Showing ${place.name}${suffix}`;
+}
 
 const SORT_OPTIONS: OptionGroupOption<ResultSort>[] = [
   { value: 'MATCH', label: 'Best match' },
@@ -139,9 +151,18 @@ export function ResultsView({ query }: { query: RideSearchQuery }) {
         subtitle={`${formatJourneyDate(query.date)} · ${timeWindowLabel(query.timeWindow)}`}
       />
       <View style={styles.page}>
-        <Text variant="h3" numberOfLines={2}>
-          {query.origin} → {query.destination}
-        </Text>
+        <View style={styles.queryCard}>
+          <Text variant="route" numberOfLines={2}>
+            {query.origin} → {query.destination}
+          </Text>
+          {[spelledMatch(query.origin), spelledMatch(query.destination)]
+            .filter((line): line is string => line != null)
+            .map((line) => (
+            <Text key={line} variant="caption" color="secondary">
+              {line}
+            </Text>
+          ))}
+        </View>
         {!session ? (
           <Text variant="caption" color="muted">
             {MOCK_NOTICE}
@@ -192,7 +213,7 @@ export function ResultsView({ query }: { query: RideSearchQuery }) {
         demoState !== 'offline' &&
         demoState !== 'loading' ? (
           <>
-            <Text variant="label">Offers · {offers.length}</Text>
+            <Text variant="label">Seats on offer · {offers.length}</Text>
             {offers.map((row) => (
               <RideRow
                 key={row.listing.id}
@@ -204,7 +225,7 @@ export function ResultsView({ query }: { query: RideSearchQuery }) {
               />
             ))}
             <Text variant="label" style={styles.group}>
-              Looking · {looking.length} · not a confirmed ride
+              Also looking · {looking.length}
             </Text>
             {looking.map((row) => (
               <RideRow
@@ -216,6 +237,24 @@ export function ResultsView({ query }: { query: RideSearchQuery }) {
                 onPress={() => open(row.listing.id)}
               />
             ))}
+            <View style={styles.cab}>
+              <Text variant="label">Possible shared cab</Text>
+              <Text variant="bodySm" color="secondary">
+                No seat is booked until someone agrees.
+              </Text>
+              <Button
+                label="Post that you need a seat"
+                variant="secondary"
+                size="sm"
+                fullWidth={false}
+                onPress={() =>
+                  router.push({
+                    pathname: '/looking-for-ride',
+                    params: { origin: query.origin, destination: query.destination },
+                  })
+                }
+              />
+            </View>
             {session && hasMore ? (
               <Button
                 label="More results"
@@ -254,5 +293,22 @@ const styles = StyleSheet.create({
   },
   group: {
     marginTop: spacing[4],
+  },
+  queryCard: {
+    gap: spacing[1],
+    padding: spacing[4],
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.lg,
+    backgroundColor: colors.surface,
+  },
+  cab: {
+    gap: spacing[2],
+    marginTop: spacing[4],
+    padding: spacing[4],
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: colors.borderStrong,
+    borderRadius: radius.lg,
   },
 });
