@@ -59,14 +59,15 @@ export function RideRow({
 
   return (
     <Enter index={index}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`${listing.origin} to ${listing.destination}`}
-        onPress={onPress}
-        style={({ pressed }) => [styles.row, pressed ? styles.pressed : null]}
-      >
+      <View style={styles.row}>
         <View style={[styles.rail, { backgroundColor: rail }]} />
         <View style={styles.body}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${listing.origin} to ${listing.destination}`}
+            onPress={onPress}
+            style={({ pressed }) => [pressed ? styles.pressed : null]}
+          >
           <View style={styles.routeRow}>
             <View style={styles.route}>
               <Text variant="routeSm" numberOfLines={1}>
@@ -97,6 +98,7 @@ export function RideRow({
               {offer ? formatMoney(fare) : '~'}
             </Text>
           </View>
+          </Pressable>
           {who || onInterest || comments != null ? (
             <View style={styles.footer}>
               <Text variant="caption" color="muted" numberOfLines={1} style={styles.who}>
@@ -136,7 +138,7 @@ export function RideRow({
             </View>
           ) : null}
         </View>
-      </Pressable>
+      </View>
     </Enter>
   );
 }
