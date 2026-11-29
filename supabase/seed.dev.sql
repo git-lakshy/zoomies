@@ -32,7 +32,8 @@ declare
 begin
   select id into v_college
   from public.colleges
-  where 'students.zoomies.test' = any (email_domains)
+  where name = 'DSCE local board'
+    and 'students.zoomies.test' = any (email_domains)
   limit 1;
 
 
@@ -1003,420 +1004,420 @@ insert into public.travel_listings (
   pickup_notes, notes, status
 ) values
 (
-    '00000000-0000-4000-b000-000000000001', '00000000-0000-4000-a000-000000000001', (select id from public.colleges limit 1),
+    '00000000-0000-4000-b000-000000000001', '00000000-0000-4000-a000-000000000001', (select id from public.colleges where name = 'DSCE local board'),
     'OFFER', 'SHARED_CAB',
     'DSCE Main Gate', 'Kempegowda Airport T1', current_date + 1, '06:15', 10,
     3, 3, 220, null, null,
     'Main gate, near the security booth', 'Split the fare in cash or UPI. I leave on time.', 'OPEN'
   ),
 (
-    '00000000-0000-4000-b000-000000000002', '00000000-0000-4000-a000-000000000002', (select id from public.colleges limit 1),
+    '00000000-0000-4000-b000-000000000002', '00000000-0000-4000-a000-000000000002', (select id from public.colleges where name = 'DSCE local board'),
     'OFFER', 'PERSONAL_VEHICLE',
     'DSCE Main Gate', 'KSR Bengaluru Station', current_date + 2, '07:40', 10,
     4, 4, 250, null, null,
     'Main gate, near the security booth', 'Split the fare in cash or UPI. I leave on time.', 'OPEN'
   ),
 (
-    '00000000-0000-4000-b000-000000000003', '00000000-0000-4000-a000-000000000003', (select id from public.colleges limit 1),
+    '00000000-0000-4000-b000-000000000003', '00000000-0000-4000-a000-000000000003', (select id from public.colleges where name = 'DSCE local board'),
     'LOOKING', 'SHARED_CAB',
     'DSCE Hostel', 'Electronic City Phase 1', current_date + 3, '09:05', 20,
     null, null, null, 2, 300,
     'Message when you are at the gate', 'Not a confirmed ride. Happy to share a cab if the time works.', 'OPEN'
   ),
 (
-    '00000000-0000-4000-b000-000000000004', '00000000-0000-4000-a000-000000000004', (select id from public.colleges limit 1),
+    '00000000-0000-4000-b000-000000000004', '00000000-0000-4000-a000-000000000004', (select id from public.colleges where name = 'DSCE local board'),
     'OFFER', 'PERSONAL_VEHICLE',
     'DSCE Main Gate', 'Mysuru bus stand', current_date + 4, '13:20', 10,
     3, 3, 350, null, null,
     'Main gate, near the security booth', 'Split the fare in cash or UPI. I leave on time.', 'OPEN'
   ),
 (
-    '00000000-0000-4000-b000-000000000005', '00000000-0000-4000-a000-000000000005', (select id from public.colleges limit 1),
+    '00000000-0000-4000-b000-000000000005', '00000000-0000-4000-a000-000000000005', (select id from public.colleges where name = 'DSCE local board'),
     'OFFER', 'SHARED_CAB',
     'Banashankari', 'Whitefield Hope Farm', current_date + 5, '16:45', 10,
     4, 4, null, null, null,
     'Main gate, near the security booth', 'Split the fare in cash or UPI. I leave on time.', 'OPEN'
   ),
 (
-    '00000000-0000-4000-b000-000000000006', '00000000-0000-4000-a000-000000000006', (select id from public.colleges limit 1),
+    '00000000-0000-4000-b000-000000000006', '00000000-0000-4000-a000-000000000006', (select id from public.colleges where name = 'DSCE local board'),
     'LOOKING', 'EITHER',
     'DSCE Main Gate', 'Yeshwanthpur Junction', current_date + 0, '18:30', 20,
     null, null, null, 1, 180,
     'Message when you are at the gate', 'Not a confirmed ride. Happy to share a cab if the time works.', 'OPEN'
   ),
 (
-    '00000000-0000-4000-b000-000000000007', '00000000-0000-4000-a000-000000000007', (select id from public.colleges limit 1),
+    '00000000-0000-4000-b000-000000000007', '00000000-0000-4000-a000-000000000007', (select id from public.colleges where name = 'DSCE local board'),
     'OFFER', 'SHARED_CAB',
     'DSCE', 'Tumakuru Ring Road', current_date + 1, '21:10', 10,
     3, 3, 220, null, null,
     'Main gate, near the security booth', 'Split the fare in cash or UPI. I leave on time.', 'OPEN'
   ),
 (
-    '00000000-0000-4000-b000-000000000008', '00000000-0000-4000-a000-000000000008', (select id from public.colleges limit 1),
+    '00000000-0000-4000-b000-000000000008', '00000000-0000-4000-a000-000000000008', (select id from public.colleges where name = 'DSCE local board'),
     'OFFER', 'PERSONAL_VEHICLE',
     'College circle', 'Palace Grounds', current_date + 2, '22:40', 10,
     4, 4, 250, null, null,
     'Main gate, near the security booth', 'Split the fare in cash or UPI. I leave on time.', 'OPEN'
   ),
 (
-    '00000000-0000-4000-b000-000000000009', '00000000-0000-4000-a000-000000000009', (select id from public.colleges limit 1),
+    '00000000-0000-4000-b000-000000000009', '00000000-0000-4000-a000-000000000009', (select id from public.colleges where name = 'DSCE local board'),
     'LOOKING', 'SHARED_CAB',
     'DSCE Main Gate', 'Jayanagar 4th Block', current_date + 3, '06:15', 20,
     null, null, null, 2, 300,
     'Message when you are at the gate', 'Not a confirmed ride. Happy to share a cab if the time works.', 'OPEN'
   ),
 (
-    '00000000-0000-4000-b000-000000000010', '00000000-0000-4000-a000-000000000010', (select id from public.colleges limit 1),
+    '00000000-0000-4000-b000-000000000010', '00000000-0000-4000-a000-000000000010', (select id from public.colleges where name = 'DSCE local board'),
     'OFFER', 'PERSONAL_VEHICLE',
     'DSCE', 'Majestic interstate buses', current_date + 4, '07:40', 10,
     3, 3, null, null, null,
     'Main gate, near the security booth', 'Split the fare in cash or UPI. I leave on time.', 'OPEN'
   ),
 (
-    '00000000-0000-4000-b000-000000000011', '00000000-0000-4000-a000-000000000011', (select id from public.colleges limit 1),
+    '00000000-0000-4000-b000-000000000011', '00000000-0000-4000-a000-000000000011', (select id from public.colleges where name = 'DSCE local board'),
     'OFFER', 'SHARED_CAB',
     'DSCE library', 'MG Road metro', current_date + 5, '09:05', 10,
     4, 4, 400, null, null,
     'Main gate, near the security booth', 'Split the fare in cash or UPI. I leave on time.', 'OPEN'
   ),
 (
-    '00000000-0000-4000-b000-000000000012', '00000000-0000-4000-a000-000000000012', (select id from public.colleges limit 1),
+    '00000000-0000-4000-b000-000000000012', '00000000-0000-4000-a000-000000000012', (select id from public.colleges where name = 'DSCE local board'),
     'LOOKING', 'EITHER',
     'Kumaraswamy Layout', 'Airport T2', current_date + 0, '13:20', 20,
     null, null, null, 1, null,
     'Message when you are at the gate', 'Not a confirmed ride. Happy to share a cab if the time works.', 'OPEN'
   ),
 (
-    '00000000-0000-4000-b000-000000000013', '00000000-0000-4000-a000-000000000013', (select id from public.colleges limit 1),
+    '00000000-0000-4000-b000-000000000013', '00000000-0000-4000-a000-000000000013', (select id from public.colleges where name = 'DSCE local board'),
     'OFFER', 'SHARED_CAB',
     'DSCE Main Gate', 'Kempegowda Airport T1', current_date + 1, '16:45', 10,
     3, 3, 220, null, null,
     'Main gate, near the security booth', 'Split the fare in cash or UPI. I leave on time.', 'OPEN'
   ),
 (
-    '00000000-0000-4000-b000-000000000014', '00000000-0000-4000-a000-000000000014', (select id from public.colleges limit 1),
+    '00000000-0000-4000-b000-000000000014', '00000000-0000-4000-a000-000000000014', (select id from public.colleges where name = 'DSCE local board'),
     'OFFER', 'PERSONAL_VEHICLE',
     'DSCE Main Gate', 'KSR Bengaluru Station', current_date + 2, '18:30', 10,
     4, 4, 250, null, null,
     'Main gate, near the security booth', 'Split the fare in cash or UPI. I leave on time.', 'OPEN'
   ),
 (
-    '00000000-0000-4000-b000-000000000015', '00000000-0000-4000-a000-000000000015', (select id from public.colleges limit 1),
+    '00000000-0000-4000-b000-000000000015', '00000000-0000-4000-a000-000000000015', (select id from public.colleges where name = 'DSCE local board'),
     'LOOKING', 'SHARED_CAB',
     'DSCE Hostel', 'Electronic City Phase 1', current_date + 3, '21:10', 20,
     null, null, null, 2, 300,
     'Message when you are at the gate', 'Not a confirmed ride. Happy to share a cab if the time works.', 'OPEN'
   ),
 (
-    '00000000-0000-4000-b000-000000000016', '00000000-0000-4000-a000-000000000016', (select id from public.colleges limit 1),
+    '00000000-0000-4000-b000-000000000016', '00000000-0000-4000-a000-000000000016', (select id from public.colleges where name = 'DSCE local board'),
     'OFFER', 'PERSONAL_VEHICLE',
     'DSCE Main Gate', 'Mysuru bus stand', current_date + 4, '22:40', 10,
     3, 3, 350, null, null,
     'Main gate, near the security booth', 'Split the fare in cash or UPI. I leave on time.', 'OPEN'
   ),
 (
-    '00000000-0000-4000-b000-000000000017', '00000000-0000-4000-a000-000000000017', (select id from public.colleges limit 1),
+    '00000000-0000-4000-b000-000000000017', '00000000-0000-4000-a000-000000000017', (select id from public.colleges where name = 'DSCE local board'),
     'OFFER', 'SHARED_CAB',
     'Banashankari', 'Whitefield Hope Farm', current_date + 5, '06:15', 10,
     4, 4, 400, null, null,
     'Main gate, near the security booth', 'Split the fare in cash or UPI. I leave on time.', 'OPEN'
   ),
 (
-    '00000000-0000-4000-b000-000000000018', '00000000-0000-4000-a000-000000000018', (select id from public.colleges limit 1),
+    '00000000-0000-4000-b000-000000000018', '00000000-0000-4000-a000-000000000018', (select id from public.colleges where name = 'DSCE local board'),
     'LOOKING', 'EITHER',
     'DSCE Main Gate', 'Yeshwanthpur Junction', current_date + 0, '07:40', 20,
     null, null, null, 1, 180,
     'Message when you are at the gate', 'Not a confirmed ride. Happy to share a cab if the time works.', 'OPEN'
   ),
 (
-    '00000000-0000-4000-b000-000000000019', '00000000-0000-4000-a000-000000000019', (select id from public.colleges limit 1),
+    '00000000-0000-4000-b000-000000000019', '00000000-0000-4000-a000-000000000019', (select id from public.colleges where name = 'DSCE local board'),
     'OFFER', 'SHARED_CAB',
     'DSCE', 'Tumakuru Ring Road', current_date + 1, '09:05', 10,
     3, 3, 220, null, null,
     'Main gate, near the security booth', 'Split the fare in cash or UPI. I leave on time.', 'OPEN'
   ),
 (
-    '00000000-0000-4000-b000-000000000020', '00000000-0000-4000-a000-000000000020', (select id from public.colleges limit 1),
+    '00000000-0000-4000-b000-000000000020', '00000000-0000-4000-a000-000000000020', (select id from public.colleges where name = 'DSCE local board'),
     'OFFER', 'PERSONAL_VEHICLE',
     'College circle', 'Palace Grounds', current_date + 2, '13:20', 10,
     4, 4, null, null, null,
     'Main gate, near the security booth', 'Split the fare in cash or UPI. I leave on time.', 'OPEN'
   ),
 (
-    '00000000-0000-4000-b000-000000000021', '00000000-0000-4000-a000-000000000021', (select id from public.colleges limit 1),
+    '00000000-0000-4000-b000-000000000021', '00000000-0000-4000-a000-000000000021', (select id from public.colleges where name = 'DSCE local board'),
     'LOOKING', 'SHARED_CAB',
     'DSCE Main Gate', 'Jayanagar 4th Block', current_date + 3, '16:45', 20,
     null, null, null, 2, 300,
     'Message when you are at the gate', 'Not a confirmed ride. Happy to share a cab if the time works.', 'OPEN'
   ),
 (
-    '00000000-0000-4000-b000-000000000022', '00000000-0000-4000-a000-000000000022', (select id from public.colleges limit 1),
+    '00000000-0000-4000-b000-000000000022', '00000000-0000-4000-a000-000000000022', (select id from public.colleges where name = 'DSCE local board'),
     'OFFER', 'PERSONAL_VEHICLE',
     'DSCE', 'Majestic interstate buses', current_date + 4, '18:30', 10,
     3, 3, 350, null, null,
     'Main gate, near the security booth', 'Split the fare in cash or UPI. I leave on time.', 'OPEN'
   ),
 (
-    '00000000-0000-4000-b000-000000000023', '00000000-0000-4000-a000-000000000023', (select id from public.colleges limit 1),
+    '00000000-0000-4000-b000-000000000023', '00000000-0000-4000-a000-000000000023', (select id from public.colleges where name = 'DSCE local board'),
     'OFFER', 'SHARED_CAB',
     'DSCE library', 'MG Road metro', current_date + 5, '21:10', 10,
     4, 4, 400, null, null,
     'Main gate, near the security booth', 'Split the fare in cash or UPI. I leave on time.', 'OPEN'
   ),
 (
-    '00000000-0000-4000-b000-000000000024', '00000000-0000-4000-a000-000000000024', (select id from public.colleges limit 1),
+    '00000000-0000-4000-b000-000000000024', '00000000-0000-4000-a000-000000000024', (select id from public.colleges where name = 'DSCE local board'),
     'LOOKING', 'EITHER',
     'Kumaraswamy Layout', 'Airport T2', current_date + 0, '22:40', 20,
     null, null, null, 1, null,
     'Message when you are at the gate', 'Not a confirmed ride. Happy to share a cab if the time works.', 'OPEN'
   ),
 (
-    '00000000-0000-4000-b000-000000000025', '00000000-0000-4000-a000-000000000025', (select id from public.colleges limit 1),
+    '00000000-0000-4000-b000-000000000025', '00000000-0000-4000-a000-000000000025', (select id from public.colleges where name = 'DSCE local board'),
     'OFFER', 'SHARED_CAB',
     'DSCE Main Gate', 'Kempegowda Airport T1', current_date + 1, '06:15', 10,
     3, 3, null, null, null,
     'Main gate, near the security booth', 'Split the fare in cash or UPI. I leave on time.', 'OPEN'
   ),
 (
-    '00000000-0000-4000-b000-000000000026', '00000000-0000-4000-a000-000000000026', (select id from public.colleges limit 1),
+    '00000000-0000-4000-b000-000000000026', '00000000-0000-4000-a000-000000000026', (select id from public.colleges where name = 'DSCE local board'),
     'OFFER', 'PERSONAL_VEHICLE',
     'DSCE Main Gate', 'KSR Bengaluru Station', current_date + 2, '07:40', 10,
     4, 4, 250, null, null,
     'Main gate, near the security booth', 'Split the fare in cash or UPI. I leave on time.', 'OPEN'
   ),
 (
-    '00000000-0000-4000-b000-000000000027', '00000000-0000-4000-a000-000000000027', (select id from public.colleges limit 1),
+    '00000000-0000-4000-b000-000000000027', '00000000-0000-4000-a000-000000000027', (select id from public.colleges where name = 'DSCE local board'),
     'LOOKING', 'SHARED_CAB',
     'DSCE Hostel', 'Electronic City Phase 1', current_date + 3, '09:05', 20,
     null, null, null, 2, 300,
     'Message when you are at the gate', 'Not a confirmed ride. Happy to share a cab if the time works.', 'OPEN'
   ),
 (
-    '00000000-0000-4000-b000-000000000028', '00000000-0000-4000-a000-000000000028', (select id from public.colleges limit 1),
+    '00000000-0000-4000-b000-000000000028', '00000000-0000-4000-a000-000000000028', (select id from public.colleges where name = 'DSCE local board'),
     'OFFER', 'PERSONAL_VEHICLE',
     'DSCE Main Gate', 'Mysuru bus stand', current_date + 4, '13:20', 10,
     3, 3, 350, null, null,
     'Main gate, near the security booth', 'Split the fare in cash or UPI. I leave on time.', 'OPEN'
   ),
 (
-    '00000000-0000-4000-b000-000000000029', '00000000-0000-4000-a000-000000000029', (select id from public.colleges limit 1),
+    '00000000-0000-4000-b000-000000000029', '00000000-0000-4000-a000-000000000029', (select id from public.colleges where name = 'DSCE local board'),
     'OFFER', 'SHARED_CAB',
     'Banashankari', 'Whitefield Hope Farm', current_date + 5, '16:45', 10,
     4, 4, 400, null, null,
     'Main gate, near the security booth', 'Split the fare in cash or UPI. I leave on time.', 'OPEN'
   ),
 (
-    '00000000-0000-4000-b000-000000000030', '00000000-0000-4000-a000-000000000030', (select id from public.colleges limit 1),
+    '00000000-0000-4000-b000-000000000030', '00000000-0000-4000-a000-000000000030', (select id from public.colleges where name = 'DSCE local board'),
     'LOOKING', 'EITHER',
     'DSCE Main Gate', 'Yeshwanthpur Junction', current_date + 0, '18:30', 20,
     null, null, null, 1, 180,
     'Message when you are at the gate', 'Not a confirmed ride. Happy to share a cab if the time works.', 'OPEN'
   ),
 (
-    '00000000-0000-4000-b000-000000000031', '00000000-0000-4000-a000-000000000001', (select id from public.colleges limit 1),
+    '00000000-0000-4000-b000-000000000031', '00000000-0000-4000-a000-000000000001', (select id from public.colleges where name = 'DSCE local board'),
     'OFFER', 'SHARED_CAB',
     'DSCE', 'Tumakuru Ring Road', current_date + 1, '21:10', 10,
     3, 3, 220, null, null,
     'Main gate, near the security booth', 'Split the fare in cash or UPI. I leave on time.', 'OPEN'
   ),
 (
-    '00000000-0000-4000-b000-000000000032', '00000000-0000-4000-a000-000000000002', (select id from public.colleges limit 1),
+    '00000000-0000-4000-b000-000000000032', '00000000-0000-4000-a000-000000000002', (select id from public.colleges where name = 'DSCE local board'),
     'OFFER', 'PERSONAL_VEHICLE',
     'College circle', 'Palace Grounds', current_date + 2, '22:40', 10,
     4, 4, 250, null, null,
     'Main gate, near the security booth', 'Split the fare in cash or UPI. I leave on time.', 'OPEN'
   ),
 (
-    '00000000-0000-4000-b000-000000000033', '00000000-0000-4000-a000-000000000003', (select id from public.colleges limit 1),
+    '00000000-0000-4000-b000-000000000033', '00000000-0000-4000-a000-000000000003', (select id from public.colleges where name = 'DSCE local board'),
     'LOOKING', 'SHARED_CAB',
     'DSCE Main Gate', 'Jayanagar 4th Block', current_date + 3, '06:15', 20,
     null, null, null, 2, 300,
     'Message when you are at the gate', 'Not a confirmed ride. Happy to share a cab if the time works.', 'OPEN'
   ),
 (
-    '00000000-0000-4000-b000-000000000034', '00000000-0000-4000-a000-000000000004', (select id from public.colleges limit 1),
+    '00000000-0000-4000-b000-000000000034', '00000000-0000-4000-a000-000000000004', (select id from public.colleges where name = 'DSCE local board'),
     'OFFER', 'PERSONAL_VEHICLE',
     'DSCE', 'Majestic interstate buses', current_date + 4, '07:40', 10,
     3, 3, 350, null, null,
     'Main gate, near the security booth', 'Split the fare in cash or UPI. I leave on time.', 'OPEN'
   ),
 (
-    '00000000-0000-4000-b000-000000000035', '00000000-0000-4000-a000-000000000005', (select id from public.colleges limit 1),
+    '00000000-0000-4000-b000-000000000035', '00000000-0000-4000-a000-000000000005', (select id from public.colleges where name = 'DSCE local board'),
     'OFFER', 'SHARED_CAB',
     'DSCE library', 'MG Road metro', current_date + 5, '09:05', 10,
     4, 4, null, null, null,
     'Main gate, near the security booth', 'Split the fare in cash or UPI. I leave on time.', 'OPEN'
   ),
 (
-    '00000000-0000-4000-b000-000000000036', '00000000-0000-4000-a000-000000000006', (select id from public.colleges limit 1),
+    '00000000-0000-4000-b000-000000000036', '00000000-0000-4000-a000-000000000006', (select id from public.colleges where name = 'DSCE local board'),
     'LOOKING', 'EITHER',
     'Kumaraswamy Layout', 'Airport T2', current_date + 0, '13:20', 20,
     null, null, null, 1, null,
     'Message when you are at the gate', 'Not a confirmed ride. Happy to share a cab if the time works.', 'OPEN'
   ),
 (
-    '00000000-0000-4000-b000-000000000037', '00000000-0000-4000-a000-000000000007', (select id from public.colleges limit 1),
+    '00000000-0000-4000-b000-000000000037', '00000000-0000-4000-a000-000000000007', (select id from public.colleges where name = 'DSCE local board'),
     'OFFER', 'SHARED_CAB',
     'DSCE Main Gate', 'Kempegowda Airport T1', current_date + 1, '16:45', 10,
     3, 3, 220, null, null,
     'Main gate, near the security booth', 'Split the fare in cash or UPI. I leave on time.', 'OPEN'
   ),
 (
-    '00000000-0000-4000-b000-000000000038', '00000000-0000-4000-a000-000000000008', (select id from public.colleges limit 1),
+    '00000000-0000-4000-b000-000000000038', '00000000-0000-4000-a000-000000000008', (select id from public.colleges where name = 'DSCE local board'),
     'OFFER', 'PERSONAL_VEHICLE',
     'DSCE Main Gate', 'KSR Bengaluru Station', current_date + 2, '18:30', 10,
     4, 4, 250, null, null,
     'Main gate, near the security booth', 'Split the fare in cash or UPI. I leave on time.', 'OPEN'
   ),
 (
-    '00000000-0000-4000-b000-000000000039', '00000000-0000-4000-a000-000000000009', (select id from public.colleges limit 1),
+    '00000000-0000-4000-b000-000000000039', '00000000-0000-4000-a000-000000000009', (select id from public.colleges where name = 'DSCE local board'),
     'LOOKING', 'SHARED_CAB',
     'DSCE Hostel', 'Electronic City Phase 1', current_date + 3, '21:10', 20,
     null, null, null, 2, 300,
     'Message when you are at the gate', 'Not a confirmed ride. Happy to share a cab if the time works.', 'OPEN'
   ),
 (
-    '00000000-0000-4000-b000-000000000040', '00000000-0000-4000-a000-000000000010', (select id from public.colleges limit 1),
+    '00000000-0000-4000-b000-000000000040', '00000000-0000-4000-a000-000000000010', (select id from public.colleges where name = 'DSCE local board'),
     'OFFER', 'PERSONAL_VEHICLE',
     'DSCE Main Gate', 'Mysuru bus stand', current_date + 4, '22:40', 10,
     3, 3, null, null, null,
     'Main gate, near the security booth', 'Split the fare in cash or UPI. I leave on time.', 'OPEN'
   ),
 (
-    '00000000-0000-4000-b000-000000000041', '00000000-0000-4000-a000-000000000011', (select id from public.colleges limit 1),
+    '00000000-0000-4000-b000-000000000041', '00000000-0000-4000-a000-000000000011', (select id from public.colleges where name = 'DSCE local board'),
     'OFFER', 'SHARED_CAB',
     'Banashankari', 'Whitefield Hope Farm', current_date + 5, '06:15', 10,
     4, 4, 400, null, null,
     'Main gate, near the security booth', 'Split the fare in cash or UPI. I leave on time.', 'OPEN'
   ),
 (
-    '00000000-0000-4000-b000-000000000042', '00000000-0000-4000-a000-000000000012', (select id from public.colleges limit 1),
+    '00000000-0000-4000-b000-000000000042', '00000000-0000-4000-a000-000000000012', (select id from public.colleges where name = 'DSCE local board'),
     'LOOKING', 'EITHER',
     'DSCE Main Gate', 'Yeshwanthpur Junction', current_date + 0, '07:40', 20,
     null, null, null, 1, 180,
     'Message when you are at the gate', 'Not a confirmed ride. Happy to share a cab if the time works.', 'OPEN'
   ),
 (
-    '00000000-0000-4000-b000-000000000043', '00000000-0000-4000-a000-000000000013', (select id from public.colleges limit 1),
+    '00000000-0000-4000-b000-000000000043', '00000000-0000-4000-a000-000000000013', (select id from public.colleges where name = 'DSCE local board'),
     'OFFER', 'SHARED_CAB',
     'DSCE', 'Tumakuru Ring Road', current_date + 1, '09:05', 10,
     3, 3, 220, null, null,
     'Main gate, near the security booth', 'Split the fare in cash or UPI. I leave on time.', 'OPEN'
   ),
 (
-    '00000000-0000-4000-b000-000000000044', '00000000-0000-4000-a000-000000000014', (select id from public.colleges limit 1),
+    '00000000-0000-4000-b000-000000000044', '00000000-0000-4000-a000-000000000014', (select id from public.colleges where name = 'DSCE local board'),
     'OFFER', 'PERSONAL_VEHICLE',
     'College circle', 'Palace Grounds', current_date + 2, '13:20', 10,
     4, 4, 250, null, null,
     'Main gate, near the security booth', 'Split the fare in cash or UPI. I leave on time.', 'OPEN'
   ),
 (
-    '00000000-0000-4000-b000-000000000045', '00000000-0000-4000-a000-000000000015', (select id from public.colleges limit 1),
+    '00000000-0000-4000-b000-000000000045', '00000000-0000-4000-a000-000000000015', (select id from public.colleges where name = 'DSCE local board'),
     'LOOKING', 'SHARED_CAB',
     'DSCE Main Gate', 'Jayanagar 4th Block', current_date + 3, '16:45', 20,
     null, null, null, 2, 300,
     'Message when you are at the gate', 'Not a confirmed ride. Happy to share a cab if the time works.', 'OPEN'
   ),
 (
-    '00000000-0000-4000-b000-000000000046', '00000000-0000-4000-a000-000000000016', (select id from public.colleges limit 1),
+    '00000000-0000-4000-b000-000000000046', '00000000-0000-4000-a000-000000000016', (select id from public.colleges where name = 'DSCE local board'),
     'OFFER', 'PERSONAL_VEHICLE',
     'DSCE', 'Majestic interstate buses', current_date + 4, '18:30', 10,
     3, 3, 350, null, null,
     'Main gate, near the security booth', 'Split the fare in cash or UPI. I leave on time.', 'OPEN'
   ),
 (
-    '00000000-0000-4000-b000-000000000047', '00000000-0000-4000-a000-000000000017', (select id from public.colleges limit 1),
+    '00000000-0000-4000-b000-000000000047', '00000000-0000-4000-a000-000000000017', (select id from public.colleges where name = 'DSCE local board'),
     'OFFER', 'SHARED_CAB',
     'DSCE library', 'MG Road metro', current_date + 5, '21:10', 10,
     4, 4, 400, null, null,
     'Main gate, near the security booth', 'Split the fare in cash or UPI. I leave on time.', 'OPEN'
   ),
 (
-    '00000000-0000-4000-b000-000000000048', '00000000-0000-4000-a000-000000000018', (select id from public.colleges limit 1),
+    '00000000-0000-4000-b000-000000000048', '00000000-0000-4000-a000-000000000018', (select id from public.colleges where name = 'DSCE local board'),
     'LOOKING', 'EITHER',
     'Kumaraswamy Layout', 'Airport T2', current_date + 0, '22:40', 20,
     null, null, null, 1, null,
     'Message when you are at the gate', 'Not a confirmed ride. Happy to share a cab if the time works.', 'OPEN'
   ),
 (
-    '00000000-0000-4000-b000-000000000049', '00000000-0000-4000-a000-000000000019', (select id from public.colleges limit 1),
+    '00000000-0000-4000-b000-000000000049', '00000000-0000-4000-a000-000000000019', (select id from public.colleges where name = 'DSCE local board'),
     'OFFER', 'SHARED_CAB',
     'DSCE Main Gate', 'Kempegowda Airport T1', current_date + 1, '06:15', 10,
     3, 3, 220, null, null,
     'Main gate, near the security booth', 'Split the fare in cash or UPI. I leave on time.', 'OPEN'
   ),
 (
-    '00000000-0000-4000-b000-000000000050', '00000000-0000-4000-a000-000000000020', (select id from public.colleges limit 1),
+    '00000000-0000-4000-b000-000000000050', '00000000-0000-4000-a000-000000000020', (select id from public.colleges where name = 'DSCE local board'),
     'OFFER', 'PERSONAL_VEHICLE',
     'DSCE Main Gate', 'KSR Bengaluru Station', current_date + 2, '07:40', 10,
     4, 4, null, null, null,
     'Main gate, near the security booth', 'Split the fare in cash or UPI. I leave on time.', 'OPEN'
   ),
 (
-    '00000000-0000-4000-b000-000000000051', '00000000-0000-4000-a000-000000000021', (select id from public.colleges limit 1),
+    '00000000-0000-4000-b000-000000000051', '00000000-0000-4000-a000-000000000021', (select id from public.colleges where name = 'DSCE local board'),
     'LOOKING', 'SHARED_CAB',
     'DSCE Hostel', 'Electronic City Phase 1', current_date + 3, '09:05', 20,
     null, null, null, 2, 300,
     'Message when you are at the gate', 'Not a confirmed ride. Happy to share a cab if the time works.', 'OPEN'
   ),
 (
-    '00000000-0000-4000-b000-000000000052', '00000000-0000-4000-a000-000000000022', (select id from public.colleges limit 1),
+    '00000000-0000-4000-b000-000000000052', '00000000-0000-4000-a000-000000000022', (select id from public.colleges where name = 'DSCE local board'),
     'OFFER', 'PERSONAL_VEHICLE',
     'DSCE Main Gate', 'Mysuru bus stand', current_date + 4, '13:20', 10,
     3, 3, 350, null, null,
     'Main gate, near the security booth', 'Split the fare in cash or UPI. I leave on time.', 'OPEN'
   ),
 (
-    '00000000-0000-4000-b000-000000000053', '00000000-0000-4000-a000-000000000023', (select id from public.colleges limit 1),
+    '00000000-0000-4000-b000-000000000053', '00000000-0000-4000-a000-000000000023', (select id from public.colleges where name = 'DSCE local board'),
     'OFFER', 'SHARED_CAB',
     'Banashankari', 'Whitefield Hope Farm', current_date + 5, '16:45', 10,
     4, 4, 400, null, null,
     'Main gate, near the security booth', 'Split the fare in cash or UPI. I leave on time.', 'OPEN'
   ),
 (
-    '00000000-0000-4000-b000-000000000054', '00000000-0000-4000-a000-000000000024', (select id from public.colleges limit 1),
+    '00000000-0000-4000-b000-000000000054', '00000000-0000-4000-a000-000000000024', (select id from public.colleges where name = 'DSCE local board'),
     'LOOKING', 'EITHER',
     'DSCE Main Gate', 'Yeshwanthpur Junction', current_date + 0, '18:30', 20,
     null, null, null, 1, 180,
     'Message when you are at the gate', 'Not a confirmed ride. Happy to share a cab if the time works.', 'OPEN'
   ),
 (
-    '00000000-0000-4000-b000-000000000055', '00000000-0000-4000-a000-000000000025', (select id from public.colleges limit 1),
+    '00000000-0000-4000-b000-000000000055', '00000000-0000-4000-a000-000000000025', (select id from public.colleges where name = 'DSCE local board'),
     'OFFER', 'SHARED_CAB',
     'DSCE', 'Tumakuru Ring Road', current_date + 1, '21:10', 10,
     3, 3, null, null, null,
     'Main gate, near the security booth', 'Split the fare in cash or UPI. I leave on time.', 'OPEN'
   ),
 (
-    '00000000-0000-4000-b000-000000000056', '00000000-0000-4000-a000-000000000026', (select id from public.colleges limit 1),
+    '00000000-0000-4000-b000-000000000056', '00000000-0000-4000-a000-000000000026', (select id from public.colleges where name = 'DSCE local board'),
     'OFFER', 'PERSONAL_VEHICLE',
     'College circle', 'Palace Grounds', current_date + 2, '22:40', 10,
     4, 4, 250, null, null,
     'Main gate, near the security booth', 'Split the fare in cash or UPI. I leave on time.', 'OPEN'
   ),
 (
-    '00000000-0000-4000-b000-000000000057', '00000000-0000-4000-a000-000000000027', (select id from public.colleges limit 1),
+    '00000000-0000-4000-b000-000000000057', '00000000-0000-4000-a000-000000000027', (select id from public.colleges where name = 'DSCE local board'),
     'LOOKING', 'SHARED_CAB',
     'DSCE Main Gate', 'Jayanagar 4th Block', current_date + 3, '06:15', 20,
     null, null, null, 2, 300,
     'Message when you are at the gate', 'Not a confirmed ride. Happy to share a cab if the time works.', 'OPEN'
   ),
 (
-    '00000000-0000-4000-b000-000000000058', '00000000-0000-4000-a000-000000000028', (select id from public.colleges limit 1),
+    '00000000-0000-4000-b000-000000000058', '00000000-0000-4000-a000-000000000028', (select id from public.colleges where name = 'DSCE local board'),
     'OFFER', 'PERSONAL_VEHICLE',
     'DSCE', 'Majestic interstate buses', current_date + -1, '07:40', 10,
     3, 3, 350, null, null,
     'Main gate, near the security booth', 'Split the fare in cash or UPI. I leave on time.', 'OPEN'
   ),
 (
-    '00000000-0000-4000-b000-000000000059', '00000000-0000-4000-a000-000000000029', (select id from public.colleges limit 1),
+    '00000000-0000-4000-b000-000000000059', '00000000-0000-4000-a000-000000000029', (select id from public.colleges where name = 'DSCE local board'),
     'OFFER', 'SHARED_CAB',
     'DSCE library', 'MG Road metro', current_date + -1, '09:05', 10,
     4, 4, 400, null, null,
     'Main gate, near the security booth', 'Split the fare in cash or UPI. I leave on time.', 'OPEN'
   ),
 (
-    '00000000-0000-4000-b000-000000000060', '00000000-0000-4000-a000-000000000030', (select id from public.colleges limit 1),
+    '00000000-0000-4000-b000-000000000060', '00000000-0000-4000-a000-000000000030', (select id from public.colleges where name = 'DSCE local board'),
     'LOOKING', 'EITHER',
     'Kumaraswamy Layout', 'Airport T2', current_date + -1, '13:20', 20,
     null, null, null, 1, null,
