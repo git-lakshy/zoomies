@@ -5,10 +5,12 @@ import { StyleSheet, View } from 'react-native';
 import { useAuth } from '@/components/auth/auth-provider';
 import { Screen } from '@/components/layout/screen';
 import { Button, ErrorState, Input, LoadingState, ScreenHeader, Text } from '@/components/ui';
-import { colors, radius, spacing } from '@/constants/theme';
-import { timeAgo } from '@/lib/format';
+import { colors, layout, radius, spacing } from '@/constants/theme';
+import { formatMoney, timeAgo } from '@/lib/format';
 import {
   loadConversationMembers,
+  loadInbox,
+  loadListing,
   loadMessages,
   loadStudents,
   markConversationRead,
@@ -16,6 +18,14 @@ import {
   subscribeTable,
   type ChatMessage,
 } from '@/lib/rides';
+
+const NAME_COLORS = [colors.info, colors.success, colors.warning, colors.looking, colors.text];
+
+function nameColor(id: string): string {
+  let hash = 0;
+  for (const char of id) hash = (hash + char.charCodeAt(0)) % NAME_COLORS.length;
+  return NAME_COLORS[hash] ?? colors.text;
+}
 
 export default function ThreadScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
@@ -26,8 +36,8 @@ export default function ThreadScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
-  const [group, setGroup] = useState(false);
   const [names, setNames] = useState<Record<string, string>>({});
+  const [pin, setPin] = useState<{ pickup: string; fare: string } | null>(null);
 
   const load = useCallback(async () => {
     if (!conversationId || !profile) return;
@@ -38,10 +48,20 @@ export default function ThreadScreen() {
         loadConversationMembers(conversationId),
       ]);
       setMessages(thread);
-      setGroup(members.length > 2);
-      if (members.length > 2) {
-        const students = await loadStudents(members);
-        setNames(Object.fromEntries(students.map((person) => [person.id, person.fullName])));
+      const students = await loadStudents(members);
+      setNames(Object.fromEntries(students.map((person) => [person.id, person.fullName])));
+      const inbox = await loadInbox().catch(() => []);
+      const match = inbox.find((item) => item.id === conversationId);
+      if (match) {
+        const detail = await loadListing(match.listingId).catch(() => null);
+        const ride = detail?.listing;
+        if (ride) {
+          const offer = ride.listingType === 'OFFER';
+          setPin({
+            pickup: ride.originDetail?.trim() || ride.origin,
+            fare: offer ? formatMoney(ride.expectedContribution) : `~ ${formatMoney(ride.budget)}`,
+          });
+        }
       }
       await markConversationRead(conversationId, profile.id);
     } catch (caught) {
@@ -89,12 +109,22 @@ export default function ThreadScreen() {
             onChangeText={setBody}
             placeholder="Message"
             containerStyle={styles.input}
+            inputStyle={styles.field}
           />
           <Button label="Send" size="sm" loading={sending} onPress={send} />
         </View>
       }
     >
       <ScreenHeader title="Chat" />
+      {pin ? (
+        <View style={styles.pin}>
+          <Text variant="caption" color="muted">
+            Pickup
+          </Text>
+          <Text variant="label">{pin.pickup}</Text>
+          <Text variant="meta">{pin.fare}</Text>
+        </View>
+      ) : null}
       {loading ? <LoadingState label="Loading messages…" /> : null}
       {error ? <ErrorState title="Chat unavailable" message={error} onRetry={load} /> : null}
       <View style={styles.list}>
@@ -102,9 +132,9 @@ export default function ThreadScreen() {
           const mine = message.senderId === profile?.id;
           return (
             <View key={message.id} style={[styles.bubble, mine ? styles.mine : styles.theirs]}>
-              {group ? (
-                <Text variant="caption" color={mine ? 'inverse' : 'muted'}>
-                  {mine ? 'You' : names[message.senderId] ?? 'Student'}
+              {!mine ? (
+                <Text variant="caption" style={{ color: nameColor(message.senderId) }}>
+                  {names[message.senderId] ?? 'Student'}
                 </Text>
               ) : null}
               <Text variant="bodySm" color={mine ? 'inverse' : 'primary'}>
@@ -143,12 +173,24 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
   },
+  pin: {
+    gap: spacing[1],
+    padding: spacing[3],
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    backgroundColor: colors.surface,
+  },
   composer: {
     flexDirection: 'row',
     alignItems: 'flex-end',
     gap: spacing[2],
+    minHeight: layout.minTouchTarget,
   },
   input: {
     flex: 1,
+  },
+  field: {
+    minHeight: layout.minTouchTarget,
   },
 });
