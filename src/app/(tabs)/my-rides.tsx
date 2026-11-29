@@ -76,8 +76,12 @@ export default function MyRidesScreen() {
     );
   }
 
+  const byDeparture = (a: TravelListing, b: TravelListing) =>
+    `${a.departureDate}${a.departureTime}`.localeCompare(`${b.departureDate}${b.departureTime}`);
   const pick = (rows: TravelListing[]) =>
-    rows.filter((listing) => (when === 'past' ? isPast(listing) : !isPast(listing)));
+    rows
+      .filter((listing) => (when === 'past' ? isPast(listing) : !isPast(listing)))
+      .sort(byDeparture);
   const hosting = pick(owned.filter((listing) => listing.listingType === 'OFFER'));
   const riding = pick(joined.filter((listing) => listing.listingType === 'OFFER'));
   const looking = pick(owned.filter((listing) => listing.listingType === 'LOOKING'));
