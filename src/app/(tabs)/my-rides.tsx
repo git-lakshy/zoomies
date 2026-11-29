@@ -4,55 +4,52 @@ import { StyleSheet, View } from 'react-native';
 
 import { useAuth } from '@/components/auth/auth-provider';
 import { Screen } from '@/components/layout/screen';
-import { PressableScale } from '@/components/motion/pressable-scale';
 import { RideRow } from '@/components/listing/ride-row';
-import { Button, EmptyState, ErrorState, SkeletonRows, Text } from '@/components/ui';
-import { colors, spacing } from '@/constants/theme';
-import {
-  loadListingsByIds,
-  loadMyMemberships,
-  loadMyRequests,
-  loadOwnedListings,
-  loadStudents,
-  respondToRequest,
-  type RideRequestRow,
-} from '@/lib/rides';
-import type { TravelListing } from '@/types/domain';
+import { Button, Chip, EmptyState, ErrorState, SkeletonRows, Text } from '@/components/ui';
+import { colors, radius, spacing } from '@/constants/theme';
+import { departureHasPassed, formatMoney } from '@/lib/format';
+import { loadListingsByIds, loadMyMemberships, loadOwnedListings, loadStudents } from '@/lib/rides';
+import type { StudentProfile, TravelListing } from '@/types/domain';
 
-type Tab = 'hosting' | 'joined' | 'requests';
+type When = 'upcoming' | 'past';
+
+function isPast(listing: TravelListing): boolean {
+  return (
+    listing.status === 'COMPLETED' ||
+    listing.status === 'CANCELLED' ||
+    departureHasPassed(listing.departureDate, listing.departureTime)
+  );
+}
 
 export default function MyRidesScreen() {
   const router = useRouter();
   const { session, profile } = useAuth();
-  const [tab, setTab] = useState<Tab>('hosting');
+  const [when, setWhen] = useState<When>('upcoming');
   const [owned, setOwned] = useState<TravelListing[]>([]);
   const [joined, setJoined] = useState<TravelListing[]>([]);
-  const [requests, setRequests] = useState<RideRequestRow[]>([]);
-  const [names, setNames] = useState<Record<string, string>>({});
+  const [people, setPeople] = useState<Record<string, StudentProfile>>({});
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState<string | null>(null);
 
   const load = useCallback(async (quiet?: boolean) => {
     if (!profile) return;
     if (quiet !== true) setLoading(true);
     setError(null);
     try {
-      const [mine, memberships, allRequests] = await Promise.all([
+      const [mine, memberships] = await Promise.all([
         loadOwnedListings(profile.id),
         loadMyMemberships(profile.id),
-        loadMyRequests(),
       ]);
       const joinedIds = memberships
         .filter((row) => row.status === 'ACTIVE')
         .map((row) => row.listingId);
       const joinedListings = await loadListingsByIds(joinedIds);
-      const people = await loadStudents(allRequests.map((row) => row.requesterId));
+      const riding = joinedListings.filter((listing) => listing.creatorId !== profile.id);
+      const students = await loadStudents(riding.map((listing) => listing.creatorId));
       setOwned(mine);
-      setJoined(joinedListings.filter((listing) => listing.creatorId !== profile.id));
-      setRequests(allRequests);
-      setNames(Object.fromEntries(people.map((person) => [person.id, person.fullName])));
+      setJoined(riding);
+      setPeople(Object.fromEntries(students.map((person) => [person.id, person])));
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Could not load your rides');
     } finally {
@@ -64,25 +61,6 @@ export default function MyRidesScreen() {
     const timer = setTimeout(load, 0);
     return () => clearTimeout(timer);
   }, [load]);
-
-  const incoming = requests.filter(
-    (row) => row.status === 'PENDING' && owned.some((listing) => listing.id === row.listingId),
-  );
-  const mine = requests.filter(
-    (row) => row.requesterId === profile?.id && row.status === 'PENDING',
-  );
-
-  const decide = async (id: string, approve: boolean) => {
-    setBusy(id);
-    try {
-      await respondToRequest(id, approve);
-      await load();
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Could not update that request');
-    } finally {
-      setBusy(null);
-    }
-  };
 
   if (!session) {
     return (
@@ -98,7 +76,17 @@ export default function MyRidesScreen() {
     );
   }
 
-  const listings = tab === 'hosting' ? owned : joined;
+  const pick = (rows: TravelListing[]) =>
+    rows.filter((listing) => (when === 'past' ? isPast(listing) : !isPast(listing)));
+  const hosting = pick(owned.filter((listing) => listing.listingType === 'OFFER'));
+  const riding = pick(joined.filter((listing) => listing.listingType === 'OFFER'));
+  const looking = pick(owned.filter((listing) => listing.listingType === 'LOOKING'));
+  const hero = when === 'upcoming' ? hosting[0] : undefined;
+  const restHosting = hero ? hosting.slice(1) : hosting;
+
+  const open = (id: string) => router.push({ pathname: '/listing/[id]', params: { id } });
+  const personFor = (listing: TravelListing): StudentProfile | undefined =>
+    listing.creatorId === profile?.id ? profile ?? undefined : people[listing.creatorId];
 
   return (
     <Screen
@@ -112,96 +100,99 @@ export default function MyRidesScreen() {
       }}
     >
       <Text variant="h2">My rides</Text>
-      <View style={styles.tabs}>
-        {(
-          [
-            ['hosting', 'Hosting'],
-            ['joined', 'Joined'],
-            ['requests', 'Requests'],
-          ] as const
-        ).map(([value, label]) => (
-          <PressableScale key={value} onPress={() => setTab(value)} style={styles.tab}>
-            <Text variant="label" color={tab === value ? 'accent' : 'muted'}>
-              {label}
-            </Text>
-          </PressableScale>
-        ))}
+      <View style={styles.filters}>
+        <Chip label="Upcoming" selected={when === 'upcoming'} onPress={() => setWhen('upcoming')} />
+        <Chip label="Past" selected={when === 'past'} onPress={() => setWhen('past')} />
       </View>
       {loading ? <SkeletonRows /> : null}
       {error ? <ErrorState title="Could not load rides" message={error} onRetry={load} /> : null}
-      {!loading && tab !== 'requests' && listings.length === 0 ? (
-        <EmptyState
-          title={tab === 'hosting' ? 'You are not hosting' : 'No seat yet'}
-          message={
-            tab === 'hosting'
-              ? 'Offer a ride when you have room.'
-              : 'Request a seat from the board.'
-          }
-          actionLabel={tab === 'hosting' ? 'Offer a ride' : 'Find a ride'}
-          onAction={() => router.push(tab === 'hosting' ? '/offer-ride' : '/find-ride')}
-        />
-      ) : null}
-      {!loading && tab !== 'requests'
-        ? listings.map((listing) => (
+      {!loading && !error ? (
+        <>
+          <Text variant="label">Hosting</Text>
+          {hero ? (
+            <View style={styles.hero}>
+              <View style={[styles.rail, { backgroundColor: colors.offer }]} />
+              <View style={styles.heroBody}>
+                <Text variant="overline" color="muted">
+                  Hosting
+                </Text>
+                <Text variant="route">{hero.origin}</Text>
+                <Text variant="route" color="secondary">
+                  {hero.destination}
+                </Text>
+                <View style={styles.heroMeta}>
+                  <Text variant="caption" color="secondary">
+                    {hero.status}
+                  </Text>
+                  <Text variant="meta" color="success">
+                    {formatMoney(hero.listingType === 'OFFER' ? hero.expectedContribution : null)}
+                  </Text>
+                </View>
+                <Button label="Details" variant="secondary" size="sm" onPress={() => open(hero.id)} />
+              </View>
+            </View>
+          ) : null}
+          {restHosting.map((listing) => (
             <RideRow
               key={listing.id}
               listing={listing}
-              detail={listing.status}
-              onPress={() => router.push({ pathname: '/listing/[id]', params: { id: listing.id } })}
+              name={personFor(listing)?.fullName}
+              course={personFor(listing)?.course}
+              year={personFor(listing)?.year}
+              onPress={() => open(listing.id)}
             />
-          ))
-        : null}
-      {!loading && tab === 'requests' && incoming.length === 0 && mine.length === 0 ? (
-        <EmptyState
-          title="No open requests"
-          message="When someone asks for a seat, it shows up here."
-        />
-      ) : null}
-      {!loading && tab === 'requests'
-        ? incoming.map((row) => {
-            const listing = owned.find((item) => item.id === row.listingId);
-            return (
-              <View key={row.id} style={styles.request}>
-                <Text variant="label">{names[row.requesterId] ?? 'Student'}</Text>
-                <Text variant="bodySm" color="secondary">
-                  {row.passengerCount} seat{row.passengerCount === 1 ? '' : 's'}
-                  {listing ? ` · ${listing.origin} → ${listing.destination}` : ''}
-                </Text>
-                {row.message ? (
-                  <Text variant="bodySm" color="secondary">
-                    {row.message}
-                  </Text>
-                ) : null}
-                <View style={styles.actions}>
-                  <Button
-                    label="Accept"
-                    size="sm"
-                    loading={busy === row.id}
-                    onPress={() => decide(row.id, true)}
-                    style={styles.action}
-                  />
-                  <Button
-                    label="Decline"
-                    size="sm"
-                    variant="secondary"
-                    loading={busy === row.id}
-                    onPress={() => decide(row.id, false)}
-                    style={styles.action}
-                  />
-                </View>
-              </View>
-            );
-          })
-        : null}
-      {!loading && tab === 'requests' && mine.length > 0 ? (
-        <View style={styles.section}>
-          <Text variant="label">Waiting on a host</Text>
-          {mine.map((row) => (
-            <Text key={row.id} variant="bodySm" color="secondary">
-              {row.passengerCount} seat{row.passengerCount === 1 ? '' : 's'} requested
-            </Text>
           ))}
-        </View>
+          {!hero && restHosting.length === 0 ? (
+            <EmptyState
+              title={when === 'past' ? 'No past rides you hosted' : 'You are not hosting'}
+              message="Offer a ride when you have room."
+              actionLabel="Offer seats"
+              onAction={() => router.push('/offer-ride')}
+            />
+          ) : null}
+
+          <Text variant="label">Riding</Text>
+          {riding.length === 0 ? (
+            <EmptyState
+              title={when === 'past' ? 'No past seats' : 'No seat yet'}
+              message="Request a seat from the board."
+              actionLabel="Find a ride"
+              onAction={() => router.push('/find-ride')}
+            />
+          ) : (
+            riding.map((listing) => (
+              <RideRow
+                key={listing.id}
+                listing={listing}
+                name={personFor(listing)?.fullName}
+                course={personFor(listing)?.course}
+                year={personFor(listing)?.year}
+                onPress={() => open(listing.id)}
+              />
+            ))
+          )}
+
+          <Text variant="label">Looking</Text>
+          {looking.length === 0 ? (
+            <EmptyState
+              title={when === 'past' ? 'No past requests' : 'Not looking'}
+              message="Post when you still need a seat."
+              actionLabel="Need a seat"
+              onAction={() => router.push('/looking-for-ride')}
+            />
+          ) : (
+            looking.map((listing) => (
+              <RideRow
+                key={listing.id}
+                listing={listing}
+                name={personFor(listing)?.fullName}
+                course={personFor(listing)?.course}
+                year={personFor(listing)?.year}
+                onPress={() => open(listing.id)}
+              />
+            ))
+          )}
+        </>
       ) : null}
     </Screen>
   );
@@ -211,34 +202,32 @@ const styles = StyleSheet.create({
   content: {
     paddingTop: spacing[4],
     paddingBottom: spacing[10],
-    gap: spacing[4],
+    gap: spacing[3],
   },
-  tabs: {
-    flexDirection: 'row',
-    gap: spacing[4],
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border,
-  },
-  tab: {
-    minHeight: 44,
-    justifyContent: 'center',
-  },
-  request: {
-    gap: spacing[1],
-    paddingVertical: spacing[3],
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border,
-  },
-  actions: {
+  filters: {
     flexDirection: 'row',
     gap: spacing[2],
-    marginTop: spacing[2],
   },
-  action: {
+  hero: {
+    flexDirection: 'row',
+    gap: spacing[3],
+    padding: spacing[4],
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.lg,
+    backgroundColor: colors.surface,
+  },
+  rail: {
+    width: 3,
+    borderRadius: radius.xs,
+  },
+  heroBody: {
     flex: 1,
+    gap: spacing[1],
   },
-  section: {
-    gap: spacing[2],
-    marginTop: spacing[4],
+  heroMeta: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: spacing[2],
   },
 });
