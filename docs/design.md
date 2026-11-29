@@ -22,7 +22,7 @@ Students talking to students. Short, specific, a little dry. "2 seats · Fri 6:3
 | success       | `#1F7A4D` | Open seats, verified, OFFER            |
 | info          | `#24557A` | LOOKING                                |
 | warning       | `#8A5A12` | Pending                                |
-| danger        | `#D23B2A` | Destructive, same red as the stamp     |
+| danger        | `#7A1F16` | Destructive actions, outline only      |
 
 No gradients. No drop shadows on lists. A dialog may lift; a ride row may not.
 

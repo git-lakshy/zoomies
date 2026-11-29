@@ -57,10 +57,10 @@ const variantStyles: Record<
     text: colors.accent,
   },
   danger: {
-    background: colors.danger,
-    pressed: colors.accentPressed,
+    background: colors.transparent,
+    pressed: colors.dangerSoft,
     border: colors.danger,
-    text: colors.white,
+    text: colors.danger,
   },
 };
 

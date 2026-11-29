@@ -23,8 +23,8 @@ export const colors = {
 
   success: '#1F7A4D',
   successSoft: 'rgba(31, 122, 77, 0.12)',
-  danger: '#D23B2A',
-  dangerSoft: 'rgba(210, 59, 42, 0.10)',
+  danger: '#7A1F16',
+  dangerSoft: 'rgba(122, 31, 22, 0.10)',
   info: '#24557A',
   infoSoft: 'rgba(36, 85, 122, 0.12)',
   warning: '#8A5A12',

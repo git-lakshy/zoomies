@@ -7,6 +7,7 @@ import { Screen } from '@/components/layout/screen';
 import { RideRow } from '@/components/listing/ride-row';
 import {
   Button,
+  ConfirmDialog,
   ErrorState,
   Input,
   LoadingState,
@@ -16,7 +17,7 @@ import {
   Text,
 } from '@/components/ui';
 import { colors, spacing } from '@/constants/theme';
-import { formatClock, formatFullDate, formatMoney } from '@/lib/format';
+import { countLabel, departureHasPassed, formatClock, formatFullDate, formatMoney } from '@/lib/format';
 import type { ListingDetail, ListingRecord } from '@/lib/map';
 import {
   addComment,
@@ -56,6 +57,12 @@ export function LiveListing({ id }: { id: string }) {
   const [reporting, setReporting] = useState(false);
   const [reason, setReason] = useState('SPAM');
   const [reportNote, setReportNote] = useState('');
+  const [confirm, setConfirm] = useState<{
+    title: string;
+    message: string;
+    destructive: boolean;
+    work: () => Promise<void>;
+  } | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -139,6 +146,51 @@ export function LiveListing({ id }: { id: string }) {
     await run(() => setListingStatus(listing.id, status));
   };
 
+  const askHost = (status: ListingStatus) => {
+    const booked =
+      offer && listing.listingType === 'OFFER' ? listing.totalSeats - listing.seatsAvailable : 0;
+    if (status === 'CANCELLED') {
+      setConfirm({
+        title: 'Cancel this ride?',
+        message:
+          booked > 0
+            ? `${countLabel(booked, 'booked seat')} will be dropped. Those riders are notified and lose the chat. This cannot be undone.`
+            : 'The post comes down. This cannot be undone.',
+        destructive: true,
+        work: () => setListingStatus(listing.id, status),
+      });
+      return;
+    }
+    if (status === 'COMPLETED') {
+      setConfirm({
+        title: 'Mark this ride completed?',
+        message: 'This closes the ride as done. You cannot undo it.',
+        destructive: true,
+        work: () => setListingStatus(listing.id, status),
+      });
+      return;
+    }
+    if (status === 'CLOSED') {
+      setConfirm({
+        title: 'Close this ride?',
+        message: 'You stop taking new people. Anyone already in stays.',
+        destructive: false,
+        work: () => setListingStatus(listing.id, status),
+      });
+      return;
+    }
+    void hostStatus(status);
+  };
+
+  const askLeave = () => {
+    setConfirm({
+      title: 'Leave this ride?',
+      message: 'Your seat goes back to the host, and you lose the ride chat.',
+      destructive: true,
+      work: () => leaveRide(listing.id),
+    });
+  };
+
   return (
     <Screen scroll contentContainerStyle={styles.content}>
       <ScreenHeader title={offer ? 'Offer' : 'Looking'} subtitle={detail.creator.fullName} />
@@ -193,22 +245,24 @@ export function LiveListing({ id }: { id: string }) {
               variant="secondary"
               size="sm"
               loading={busy}
-              onPress={() => hostStatus('CLOSED')}
+              onPress={() => askHost('CLOSED')}
             />
             <Button
               label="Cancel ride"
               variant="danger"
               size="sm"
               loading={busy}
-              onPress={() => hostStatus('CANCELLED')}
+              onPress={() => askHost('CANCELLED')}
             />
-            <Button
-              label="Done"
-              variant="ghost"
-              size="sm"
-              loading={busy}
-              onPress={() => hostStatus('COMPLETED')}
-            />
+            {departureHasPassed(listing.departureDate, listing.departureTime) ? (
+              <Button
+                label="Mark completed"
+                variant="ghost"
+                size="sm"
+                loading={busy}
+                onPress={() => askHost('COMPLETED')}
+              />
+            ) : null}
           </View>
         ) : null}
         {mine && listing.status === 'CLOSED' ? (
@@ -221,7 +275,7 @@ export function LiveListing({ id }: { id: string }) {
             variant="secondary"
             loading={busy}
             onPress={() =>
-              hostStatus(
+              askHost(
                 offer && listing.listingType === 'OFFER' && listing.seatsAvailable > 0
                   ? 'OPEN'
                   : 'CANCELLED',
@@ -262,7 +316,7 @@ export function LiveListing({ id }: { id: string }) {
             label="Leave ride"
             variant="danger"
             loading={busy}
-            onPress={() => run(() => leaveRide(listing.id))}
+            onPress={askLeave}
           />
         ) : null}
         {!mine && !offer && listing.status === 'OPEN' ? (
@@ -386,6 +440,25 @@ export function LiveListing({ id }: { id: string }) {
           </View>
         ) : null}
       </View>
+      <ConfirmDialog
+        visible={confirm != null}
+        title={confirm?.title ?? ''}
+        message={confirm?.message}
+        confirmLabel="Confirm"
+        destructive={confirm?.destructive}
+        loading={busy}
+        onCancel={() => {
+          if (!busy) setConfirm(null);
+        }}
+        onConfirm={() => {
+          const work = confirm?.work;
+          if (!work) return;
+          void run(async () => {
+            await work();
+            setConfirm(null);
+          });
+        }}
+      />
     </Screen>
   );
 }
