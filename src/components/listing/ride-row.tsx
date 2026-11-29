@@ -51,29 +51,30 @@ export function RideRow({
         onPress={onPress}
         style={({ pressed }) => [styles.body, pressed ? { opacity: 0.6 } : null]}
       >
-        <View style={styles.top}>
-          {name ? <Avatar name={name} uri={avatarUrl} size={36} /> : null}
-          <View style={styles.identity}>
-            {name ? (
+        {name ? (
+          <View style={styles.top}>
+            <Avatar name={name} uri={avatarUrl} size={36} />
+            <View style={styles.identity}>
               <Text variant="bodyStrong" numberOfLines={1}>
                 {name}
               </Text>
-            ) : null}
-            {courseLine ? (
-              <Text variant="caption" color="muted" numberOfLines={1}>
-                {courseLine}
-              </Text>
-            ) : null}
+              {courseLine ? (
+                <Text variant="caption" color="muted" numberOfLines={1}>
+                  {courseLine}
+                </Text>
+              ) : null}
+            </View>
+            <Text variant="meta">{formatClock(listing.departureTime)}</Text>
           </View>
-          <Text variant="meta">{formatClock(listing.departureTime)}</Text>
-        </View>
+        ) : null}
         <Text variant="bodyStrong">{listing.origin}</Text>
         <Text variant="body" color="secondary">
           {listing.destination}
         </Text>
         <View style={styles.bottom}>
           <Text variant="caption" color="secondary" style={styles.meta}>
-            {offer ? 'Offer' : 'Looking'} · {formatJourneyDate(listing.departureDate)} · {seats}
+            {offer ? 'Offer' : 'Looking'} · {formatJourneyDate(listing.departureDate)}
+            {name ? '' : ` · ${formatClock(listing.departureTime)}`} · {seats}
             {detail ? ` · ${detail}` : ''}
             {score != null ? ` · ${score}% match` : ''}
           </Text>
