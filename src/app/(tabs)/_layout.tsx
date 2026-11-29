@@ -45,8 +45,7 @@ export default function TabsLayout() {
   const [messages, setMessages] = useState(0);
   const bottom = Math.max(insets.bottom, spacing[2]);
   const scale = Math.max(fontScale, 1);
-  const labelLine = Math.round(typography.caption.lineHeight * scale);
-  const bar = spacing[2] + 22 + spacing[1] + labelLine + spacing[3] + bottom;
+  const bar = Math.round(layout.tabBarHeight * scale) + bottom;
 
   useEffect(() => {
     if (!session || !profile) return;
@@ -94,7 +93,7 @@ export default function TabsLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: colors.accent,
+        tabBarActiveTintColor: colors.text,
         tabBarInactiveTintColor: colors.textMuted,
         tabBarHideOnKeyboard: true,
         tabBarShowLabel: true,
@@ -131,7 +130,7 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="my-rides"
         options={{
-          title: 'Rides',
+          title: 'My rides',
           tabBarIcon: ({ focused }) => (
             <TabIcon
               name={focused ? 'car-sport' : 'car-sport-outline'}
