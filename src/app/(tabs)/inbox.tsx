@@ -124,7 +124,7 @@ const styles = StyleSheet.create({
   },
   copy: {
     flex: 1,
-    gap: 2,
+    gap: spacing[1],
   },
   meta: {
     alignItems: 'flex-end',

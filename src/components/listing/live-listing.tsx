@@ -16,7 +16,7 @@ import {
   ScreenHeader,
   Text,
 } from '@/components/ui';
-import { colors, spacing } from '@/constants/theme';
+import { colors, radius, spacing } from '@/constants/theme';
 import { countLabel, departureHasPassed, formatClock, formatFullDate, formatMoney } from '@/lib/format';
 import type { ListingDetail, ListingRecord } from '@/lib/map';
 import {
@@ -510,16 +510,16 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.surface,
-    borderRadius: 8,
+    borderRadius: radius.md,
   },
   comment: {
-    gap: 2,
+    gap: spacing[1],
     paddingVertical: spacing[2],
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.border,
   },
   reply: {
-    gap: 2,
+    gap: spacing[1],
     marginLeft: spacing[4],
     paddingVertical: spacing[2],
     borderTopWidth: StyleSheet.hairlineWidth,

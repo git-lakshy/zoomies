@@ -492,9 +492,9 @@ const styles = StyleSheet.create({
     paddingVertical: spacing[1],
   },
   dot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
+    width: spacing[2],
+    height: spacing[2],
+    borderRadius: radius.sm,
   },
   dotHollow: {
     backgroundColor: colors.transparent,

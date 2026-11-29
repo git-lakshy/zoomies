@@ -238,7 +238,7 @@ const styles = StyleSheet.create({
   },
   identityCopy: {
     flex: 1,
-    gap: 2,
+    gap: spacing[1],
   },
   badge: {
     alignSelf: 'flex-start',
@@ -259,7 +259,7 @@ const styles = StyleSheet.create({
   },
   stat: {
     flex: 1,
-    gap: 2,
+    gap: spacing[1],
   },
   activity: {
     gap: spacing[2],
