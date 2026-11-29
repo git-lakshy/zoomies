@@ -189,6 +189,7 @@ export default function ProfileScreen() {
               ['Blocked students', '/blocked'],
               ['Change password', '/change-password'],
               ['Terms', '/legal/terms'],
+              ['Font licences', '/legal/licences'],
               ['Privacy policy', '/legal/privacy'],
             ] as const
           ).map(([label, href]) => (

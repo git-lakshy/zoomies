@@ -70,7 +70,7 @@ Warm paper and a stamp red, defined in `src/constants/theme.ts`. The direction i
 | offer      | `#1F7A4D` |
 | looking    | `#24557A` |
 
-Type: Newsreader for titles, IBM Plex Sans for UI, IBM Plex Mono for times and fares.
+Type: Fraunces for titles, Figtree for UI, IBM Plex Mono for times and fares.
 
 ## Phase status
 
