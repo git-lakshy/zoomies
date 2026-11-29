@@ -10,7 +10,9 @@ import { Screen } from '@/components/layout/screen';
 import { RideRow } from '@/components/listing/ride-row';
 import {
   Avatar,
+  Button,
   Card,
+  ConfirmDialog,
   Divider,
   EmptyState,
   ErrorState,
@@ -21,7 +23,7 @@ import {
   Text,
 } from '@/components/ui';
 import { APP } from '@/constants/config';
-import { colors, spacing } from '@/constants/theme';
+import { colors, radius, spacing } from '@/constants/theme';
 import {
   activity,
   currentUser,
@@ -40,11 +42,12 @@ import {
   loadNotifications,
   loadOwnedListings,
   loadStudents,
+  respondToRequest,
   suggestMatches,
   type NoteRow,
   type RideRequestRow,
 } from '@/lib/rides';
-import type { TravelListing } from '@/types/domain';
+import type { StudentProfile, TravelListing } from '@/types/domain';
 
 export default function HomeScreen() {
   const { session } = useAuth();
@@ -60,10 +63,13 @@ function LiveHome() {
   const [suggestions, setSuggestions] = useState<ListingRecord[]>([]);
   const [notes, setNotes] = useState<NoteRow[]>([]);
   const [requests, setRequests] = useState<RideRequestRow[]>([]);
-  const [names, setNames] = useState<Record<string, string>>({});
+  const [people, setPeople] = useState<Record<string, StudentProfile>>({});
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [declineId, setDeclineId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const load = useCallback(async (quiet?: boolean) => {
     if (!profile) return;
@@ -82,7 +88,7 @@ function LiveHome() {
       const pending = incoming.filter(
         (row) => row.status === 'PENDING' && ownedIds.has(row.listingId),
       );
-      const people = await loadStudents(pending.map((row) => row.requesterId));
+      const students = await loadStudents(pending.map((row) => row.requesterId));
       const seed = mine.find((listing) => listing.status === 'OPEN') ?? joinedListings[0];
       const suggested = seed ? await suggestMatches(seed.id).catch(() => []) : [];
       setOwned(mine);
@@ -90,7 +96,7 @@ function LiveHome() {
       setSuggestions(suggested.slice(0, 3));
       setNotes(inboxNotes);
       setRequests(pending);
-      setNames(Object.fromEntries(people.map((person) => [person.id, person.fullName])));
+      setPeople(Object.fromEntries(students.map((person) => [person.id, person])));
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Could not load home');
     } finally {
@@ -103,12 +109,27 @@ function LiveHome() {
     return () => clearTimeout(timer);
   }, [load]);
 
+  const decide = async (id: string, approve: boolean) => {
+    setBusy(id);
+    setActionError(null);
+    try {
+      await respondToRequest(id, approve);
+      setDeclineId(null);
+      await load(true);
+    } catch (caught) {
+      setActionError(caught instanceof Error ? caught.message : 'Could not update that request');
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const upcoming = [...owned, ...joined]
     .filter((listing) => ['OPEN', 'FULL', 'CLOSED'].includes(listing.status))
     .sort((a, b) =>
       `${a.departureDate}${a.departureTime}`.localeCompare(`${b.departureDate}${b.departureTime}`),
     );
   const next = upcoming[0];
+  const otherRides = upcoming.filter((listing) => listing.id !== next?.id);
   const unread = notes.filter((note) => !note.readAt).length;
   const latest = groupNotes(notes).slice(0, 4);
 
@@ -152,26 +173,65 @@ function LiveHome() {
             ) : (
               requests.map((request) => {
                 const listing = owned.find((item) => item.id === request.listingId);
-                const who = names[request.requesterId] ?? 'A student';
+                const person = people[request.requesterId];
+                const who = person?.fullName ?? 'A student';
+                const about = [
+                  person?.course,
+                  person?.year != null ? `Year ${person.year}` : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ');
                 return (
-                  <Pressable
-                    key={request.id}
-                    accessibilityRole="button"
-                    onPress={() =>
-                      router.push({ pathname: '/listing/[id]', params: { id: request.listingId } })
-                    }
-                    style={styles.note}
-                  >
-                    <Text variant="label">
-                      {who} asked for {countLabel(request.passengerCount, 'seat')}
-                    </Text>
-                    <Text variant="bodySm" color="secondary">
-                      {listing ? `${listing.origin} → ${listing.destination}` : 'Your ride'}
-                    </Text>
-                  </Pressable>
+                  <View key={request.id} style={styles.note}>
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={() =>
+                        router.push({ pathname: '/listing/[id]', params: { id: request.listingId } })
+                      }
+                    >
+                      <Text variant="label">
+                        {who} asked for {countLabel(request.passengerCount, 'seat')}
+                      </Text>
+                      {about ? (
+                        <Text variant="caption" color="muted">
+                          {about}
+                        </Text>
+                      ) : null}
+                      <Text variant="bodySm" color="secondary">
+                        {listing ? `${listing.origin} → ${listing.destination}` : 'Your ride'}
+                      </Text>
+                    </Pressable>
+                    <View style={styles.requestActions}>
+                      <Button
+                        label="Decline"
+                        variant="secondary"
+                        size="sm"
+                        loading={busy === request.id && declineId === request.id}
+                        disabled={busy != null}
+                        onPress={() => {
+                          setActionError(null);
+                          setDeclineId(request.id);
+                        }}
+                        style={styles.requestButton}
+                      />
+                      <Button
+                        label="Accept"
+                        size="sm"
+                        loading={busy === request.id && declineId == null}
+                        disabled={busy != null}
+                        onPress={() => decide(request.id, true)}
+                        style={styles.requestButton}
+                      />
+                    </View>
+                  </View>
                 );
               })
             )}
+            {actionError && declineId == null ? (
+              <Text variant="caption" color="danger">
+                {actionError}
+              </Text>
+            ) : null}
           </View>
           <View style={styles.section}>
             <SectionHeader
@@ -180,9 +240,23 @@ function LiveHome() {
               onAction={() => router.push('/(tabs)/explore')}
             />
             {suggestions.length === 0 ? (
-              <Text variant="bodySm" color="muted">
-                No similar rides yet.
-              </Text>
+              <EmptyState
+                title="No similar rides yet"
+                message={
+                  next
+                    ? `Nothing else is posted on ${next.origin} to ${next.destination}.`
+                    : 'Post a ride and matches for that route show up here.'
+                }
+                actionLabel={next ? 'Offer this route' : 'Offer a ride'}
+                onAction={() =>
+                  router.push({
+                    pathname: '/offer-ride',
+                    params: next
+                      ? { origin: next.origin, destination: next.destination }
+                      : undefined,
+                  })
+                }
+              />
             ) : (
               suggestions.map((row) => (
                 <RideRow
@@ -203,24 +277,21 @@ function LiveHome() {
               actionLabel="My rides"
               onAction={() => router.push('/(tabs)/my-rides')}
             />
-            {upcoming.length === 0 ? (
-              <EmptyState
-                title="Nothing booked"
-                message="Offers you post and seats you get will sit here."
-              />
+            {otherRides.length === 0 ? (
+              <Text variant="bodySm" color="secondary">
+                {next ? 'That ride is the only one coming up.' : 'Nothing else booked.'}
+              </Text>
             ) : (
-              upcoming
-                .slice(0, 4)
-                .map((listing) => (
-                  <RideRow
-                    key={listing.id}
-                    listing={listing}
-                    detail={listing.creatorId === profile?.id ? 'Hosting' : 'Joined'}
-                    onPress={() =>
-                      router.push({ pathname: '/listing/[id]', params: { id: listing.id } })
-                    }
-                  />
-                ))
+              otherRides.slice(0, 3).map((listing) => (
+                <RideRow
+                  key={listing.id}
+                  listing={listing}
+                  detail={listing.creatorId === profile?.id ? 'Hosting' : 'Joined'}
+                  onPress={() =>
+                    router.push({ pathname: '/listing/[id]', params: { id: listing.id } })
+                  }
+                />
+              ))
             )}
           </View>
           <View style={styles.section}>
@@ -249,6 +320,24 @@ function LiveHome() {
           </View>
         </>
       ) : null}
+      <ConfirmDialog
+        visible={declineId != null}
+        title="Decline this request?"
+        message="They stay off the ride. They can ask again."
+        confirmLabel="Decline"
+        cancelLabel="Keep request"
+        destructive
+        loading={busy != null && declineId != null}
+        error={actionError}
+        onCancel={() => {
+          if (busy) return;
+          setDeclineId(null);
+          setActionError(null);
+        }}
+        onConfirm={() => {
+          if (declineId) void decide(declineId, false);
+        }}
+      />
     </Screen>
   );
 }
@@ -344,13 +433,7 @@ function Header({
 
 function Actions({ disabled = false }: { disabled?: boolean }) {
   const router = useRouter();
-  const items = [
-    {
-      label: 'Find',
-      hint: 'Search a route',
-      href: '/find-ride' as const,
-      icon: 'search-outline' as const,
-    },
+  const pair = [
     {
       label: 'Offer',
       hint: 'Spare seats',
@@ -366,24 +449,42 @@ function Actions({ disabled = false }: { disabled?: boolean }) {
   ];
   return (
     <View style={styles.actions}>
-      {items.map((item) => (
-        <Pressable
-          key={item.label}
-          disabled={disabled}
-          accessibilityRole="button"
-          onPress={() => router.push(item.href)}
-          style={({ pressed }) => [
-            styles.action,
-            disabled ? { opacity: 0.4 } : pressed ? { opacity: 0.6 } : null,
-          ]}
-        >
-          <Ionicons name={item.icon} size={16} color={colors.text} />
-          <Text variant="label">{item.label}</Text>
-          <Text variant="caption" color="muted">
-            {item.hint}
-          </Text>
-        </Pressable>
-      ))}
+      <Pressable
+        disabled={disabled}
+        accessibilityRole="button"
+        accessibilityLabel="Find a ride"
+        onPress={() => router.push('/find-ride')}
+        style={({ pressed }) => [
+          styles.find,
+          disabled ? { opacity: 0.4 } : pressed ? { backgroundColor: colors.neutralSoft } : null,
+        ]}
+      >
+        <Ionicons name="search-outline" size={18} color={colors.textMuted} />
+        <Text variant="body" color="muted">
+          Airport, Majestic, campus
+        </Text>
+      </Pressable>
+      <View style={styles.pair}>
+        {pair.map((item) => (
+          <Pressable
+            key={item.label}
+            disabled={disabled}
+            accessibilityRole="button"
+            accessibilityLabel={item.label}
+            onPress={() => router.push(item.href)}
+            style={({ pressed }) => [
+              styles.secondary,
+              disabled ? { opacity: 0.4 } : pressed ? { backgroundColor: colors.neutralSoft } : null,
+            ]}
+          >
+            <Ionicons name={item.icon} size={16} color={colors.text} />
+            <Text variant="label">{item.label}</Text>
+            <Text variant="caption" color="muted">
+              {item.hint}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
     </View>
   );
 }
@@ -409,35 +510,56 @@ const styles = StyleSheet.create({
   },
   dot: {
     position: 'absolute',
-    top: 8,
-    right: 8,
-    width: 8,
-    height: 8,
-    borderRadius: 4,
+    top: spacing[2],
+    right: spacing[2],
+    width: spacing[2],
+    height: spacing[2],
+    borderRadius: radius.sm,
     backgroundColor: colors.accent,
   },
   actions: {
+    gap: spacing[2],
+  },
+  find: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing[2],
+    minHeight: spacing[12],
+    paddingHorizontal: spacing[4],
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    borderRadius: radius.full,
+  },
+  pair: {
     flexDirection: 'row',
     gap: spacing[2],
   },
-  action: {
+  secondary: {
     flex: 1,
-    gap: 2,
-    minHeight: 72,
+    gap: spacing[1],
+    minHeight: spacing[12],
     padding: spacing[3],
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.surface,
-    borderRadius: 8,
+    borderRadius: radius.md,
   },
   section: {
     gap: spacing[2],
   },
   note: {
-    paddingVertical: spacing[2],
+    paddingVertical: spacing[3],
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.border,
-    gap: 2,
+    gap: spacing[2],
+  },
+  requestActions: {
+    flexDirection: 'row',
+    gap: spacing[2],
+  },
+  requestButton: {
+    flex: 1,
   },
   activity: {
     marginTop: spacing[4],

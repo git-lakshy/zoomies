@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { FadeInRight, FadeOutLeft, useReducedMotion } from 'react-native-reanimated';
@@ -29,6 +29,7 @@ const FLEX = [
 
 export function PostWizard({ mode }: { mode: Mode }) {
   const router = useRouter();
+  const params = useLocalSearchParams<{ origin?: string; destination?: string }>();
   const { session } = useAuth();
   const reduced = useReducedMotion();
   const offer = mode === 'offer';
@@ -36,8 +37,12 @@ export function PostWizard({ mode }: { mode: Mode }) {
     ? ['Route', 'When', 'Seats', 'Note', 'Review']
     : ['Route', 'When', 'People', 'Review'];
   const [step, setStep] = useState(0);
-  const [origin, setOrigin] = useState('DSCE Main Gate');
-  const [destination, setDestination] = useState('');
+  const [origin, setOrigin] = useState(
+    typeof params.origin === 'string' && params.origin ? params.origin : 'DSCE Main Gate',
+  );
+  const [destination, setDestination] = useState(
+    typeof params.destination === 'string' ? params.destination : '',
+  );
   const [date, setDate] = useState(dateOnlyFromOffset(0));
   const [time, setTime] = useState('18:30');
   const [flexibility, setFlexibility] = useState('15');
