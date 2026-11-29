@@ -30,11 +30,15 @@ yarn-error.*
 .DS_Store
 *.pem
 
-# local env files
-.env*.local
+# env files — `.env.example` is committed, real values never are
+.env
+.env.local
+.env.*.local
 
 # typescript
 *.tsbuildinfo
+
+example
 
 # generated native folders
 /ios

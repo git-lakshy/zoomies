@@ -1,0 +1,135 @@
+import type { ReactNode } from 'react';
+import {
+  ActivityIndicator,
+  Pressable,
+  StyleSheet,
+  View,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
+
+import { colors, opacity, radius, spacing, typography } from '@/constants/theme';
+
+import { Text } from './text';
+
+export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
+export type ButtonSize = 'sm' | 'md' | 'lg';
+
+export interface ButtonProps {
+  label: string;
+  onPress?: () => void;
+  variant?: ButtonVariant;
+  size?: ButtonSize;
+  loading?: boolean;
+  disabled?: boolean;
+  icon?: ReactNode;
+  iconPosition?: 'left' | 'right';
+  fullWidth?: boolean;
+  style?: StyleProp<ViewStyle>;
+  accessibilityLabel?: string;
+  testID?: string;
+}
+
+const heights: Record<ButtonSize, number> = { sm: 42, md: 52, lg: 56 };
+const horizontalPadding: Record<ButtonSize, number> = { sm: 16, md: 20, lg: 24 };
+
+const variantStyles: Record<
+  ButtonVariant,
+  { background: string; pressed: string; border: string; text: string }
+> = {
+  primary: {
+    background: colors.accent,
+    pressed: colors.accentPressed,
+    border: colors.accent,
+    text: colors.textInverse,
+  },
+  secondary: {
+    background: colors.transparent,
+    pressed: colors.surface,
+    border: colors.borderStrong,
+    text: colors.text,
+  },
+  ghost: {
+    background: colors.transparent,
+    pressed: colors.surface,
+    border: colors.transparent,
+    text: colors.accent,
+  },
+  danger: {
+    background: colors.danger,
+    pressed: '#D95A5A',
+    border: colors.danger,
+    text: colors.white,
+  },
+};
+
+export function Button({
+  label,
+  onPress,
+  variant = 'primary',
+  size = 'md',
+  loading = false,
+  disabled = false,
+  icon,
+  iconPosition = 'left',
+  fullWidth = true,
+  style,
+  accessibilityLabel,
+  testID,
+}: ButtonProps) {
+  const palette = variantStyles[variant];
+  const isInactive = disabled || loading;
+  const labelStyle = size === 'sm' ? typography.label : typography.bodyStrong;
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel ?? label}
+      accessibilityState={{ disabled: isInactive, busy: loading }}
+      testID={testID}
+      onPress={isInactive ? undefined : onPress}
+      disabled={isInactive}
+      style={({ pressed }) => [
+        styles.base,
+        {
+          height: heights[size],
+          paddingHorizontal: horizontalPadding[size],
+          backgroundColor: pressed ? palette.pressed : palette.background,
+          borderColor: palette.border,
+          alignSelf: fullWidth ? 'stretch' : 'flex-start',
+          opacity: disabled && !loading ? opacity.disabled : 1,
+        },
+        style,
+      ]}
+    >
+      {loading ? (
+        <ActivityIndicator size="small" color={palette.text} />
+      ) : icon && iconPosition === 'left' ? (
+        <View style={styles.iconLeft}>{icon}</View>
+      ) : null}
+      <Text style={[labelStyle, { color: palette.text }]} numberOfLines={1}>
+        {label}
+      </Text>
+      {!loading && icon && iconPosition === 'right' ? (
+        <View style={styles.iconRight}>{icon}</View>
+      ) : null}
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  base: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    gap: spacing[2],
+  },
+  iconLeft: {
+    marginRight: spacing[1],
+  },
+  iconRight: {
+    marginLeft: spacing[1],
+  },
+});

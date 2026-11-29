@@ -1,0 +1,273 @@
+import type { Session } from '@supabase/supabase-js';
+
+import { APP } from '@/constants/config';
+
+import { requireSupabaseClient } from './supabase';
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/** How long the app waits before it will ask Supabase to resend a confirmation email. */
+const RESEND_COOLDOWN_MS = 60_000;
+
+/** Last successful/attempted resend per email, so the cooldown survives screen changes. */
+const lastResendAt = new Map<string, number>();
+
+export type VerificationStatus = 'UNVERIFIED' | 'PENDING' | 'VERIFIED' | 'REJECTED';
+
+export interface StudentProfile {
+  id: string;
+  full_name: string;
+  email: string;
+  college_id: string | null;
+  verification_status: VerificationStatus;
+}
+
+export interface CollegeOption {
+  id: string;
+  name: string;
+  email_domains: string[];
+}
+
+export interface SignUpInput {
+  fullName: string;
+  email: string;
+  password: string;
+  collegeId: string;
+}
+
+export interface SignUpResult {
+  email: string;
+  needsEmailConfirmation: boolean;
+}
+
+export function isValidEmail(email: string): boolean {
+  return EMAIL_PATTERN.test(email.trim());
+}
+
+/** Client-side hint only; the database remains the authority on allowed domains. */
+export function looksLikeLaunchCollegeEmail(email: string): boolean {
+  return email.trim().toLowerCase().endsWith(`@${APP.launchCollege.emailDomain}`);
+}
+
+function emailDomain(email: string): string {
+  return email.trim().toLowerCase().split('@')[1] ?? '';
+}
+
+function normalizeEmail(email: string): string {
+  return email.trim().toLowerCase();
+}
+
+function markConfirmationSent(email: string): void {
+  lastResendAt.set(normalizeEmail(email), Date.now());
+}
+
+/**
+ * Seconds left before another confirmation email may be requested.
+ * Backed by a module-level map so the cooldown is shared by the sign-up,
+ * login and pending-verification screens.
+ */
+export function getResendCooldownSeconds(email: string): number {
+  const last = lastResendAt.get(normalizeEmail(email));
+
+  if (!last) {
+    return 0;
+  }
+
+  return Math.max(0, Math.ceil((last + RESEND_COOLDOWN_MS - Date.now()) / 1000));
+}
+
+/** Ask Supabase to send another confirmation email. Enforces the 60s cooldown. */
+export async function resendConfirmationEmail(email: string): Promise<void> {
+  const normalized = normalizeEmail(email);
+  const remaining = getResendCooldownSeconds(normalized);
+
+  if (remaining > 0) {
+    throw new Error(`Please wait ${remaining} seconds before requesting another email.`);
+  }
+
+  const client = requireSupabaseClient();
+
+  // Record the attempt before the request so rapid taps cannot hammer SMTP.
+  markConfirmationSent(normalized);
+
+  const { error } = await client.auth.resend({ type: 'signup', email: normalized });
+
+  if (error) {
+    throw error;
+  }
+}
+
+/** Read the signed-in student's profile row (RLS allows a user to read their own). */
+export async function fetchMyProfile(userId: string): Promise<StudentProfile | null> {
+  const client = requireSupabaseClient();
+
+  const { data, error } = await client
+    .from('profiles')
+    .select('id, full_name, email, college_id, verification_status')
+    .eq('id', userId)
+    .maybeSingle();
+
+  if (error) {
+    throw error;
+  }
+
+  return (data as StudentProfile | null) ?? null;
+}
+
+/** True when Supabase rejected a password login because the email is not confirmed. */
+export function isEmailNotConfirmedError(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error);
+  return message.toLowerCase().includes('email not confirmed');
+}
+
+/**
+ * Resolve the college from the email domain before sign-up. The colleges table
+ * is publicly readable for active rows so this works before authentication.
+ */
+export async function resolveCollegeForEmail(email: string): Promise<CollegeOption> {
+  const client = requireSupabaseClient();
+  const domain = emailDomain(email);
+
+  const { data, error } = await client
+    .from('colleges')
+    .select('id, name, email_domains')
+    .eq('status', 'ACTIVE');
+
+  if (error) {
+    throw error;
+  }
+
+  const colleges = (data ?? []) as CollegeOption[];
+  const match = colleges.find((college) =>
+    college.email_domains.some((allowed) => allowed.toLowerCase() === domain),
+  );
+
+  if (!match) {
+    throw new Error(
+      `Use your ${APP.launchCollege.shortName} email (@${APP.launchCollege.emailDomain}) to sign up.`,
+    );
+  }
+
+  return match;
+}
+
+export async function signUpStudent(input: SignUpInput): Promise<SignUpResult> {
+  const client = requireSupabaseClient();
+
+  const { data, error } = await client.auth.signUp({
+    email: input.email.trim().toLowerCase(),
+    password: input.password,
+    options: {
+      data: {
+        full_name: input.fullName.trim(),
+        college_id: input.collegeId,
+      },
+    },
+  });
+
+  if (error) {
+    throw error;
+  }
+
+  if (!data.session) {
+    // Starts the resend cooldown as soon as the first email goes out.
+    markConfirmationSent(input.email);
+  }
+
+  return {
+    email: input.email.trim().toLowerCase(),
+    needsEmailConfirmation: !data.session,
+  };
+}
+
+export async function signInStudent(email: string, password: string): Promise<Session> {
+  const client = requireSupabaseClient();
+
+  const { data, error } = await client.auth.signInWithPassword({
+    email: email.trim().toLowerCase(),
+    password,
+  });
+
+  if (error) {
+    throw error;
+  }
+
+  if (!data.session) {
+    throw new Error('Login succeeded but no session was returned. Try again.');
+  }
+
+  return data.session;
+}
+
+export async function signOutStudent(): Promise<void> {
+  const client = requireSupabaseClient();
+  const { error } = await client.auth.signOut();
+
+  if (error) {
+    throw error;
+  }
+}
+
+/** Turn Supabase/network failures into copy a student can act on. */
+export function authErrorMessage(error: unknown): string {
+  const message = error instanceof Error ? error.message : String(error);
+  const lower = message.toLowerCase();
+
+  if (
+    lower.includes('could not find the table') ||
+    lower.includes('schema cache') ||
+    lower.includes('pgrst205')
+  ) {
+    return 'The database schema is not installed yet. Apply supabase/migrations/0001_core_schema.sql, then try again.';
+  }
+
+  if (lower.includes('invalid login credentials')) {
+    return 'Email or password is incorrect.';
+  }
+
+  if (lower.includes('email not confirmed')) {
+    return 'Confirm your college email before logging in. Check your inbox.';
+  }
+
+  if (lower.includes('already confirmed')) {
+    return 'That email is already confirmed. Try logging in instead.';
+  }
+
+  if (lower.includes('user already registered') || lower.includes('already registered')) {
+    return 'An account with this email already exists. Try logging in instead.';
+  }
+
+  if (lower.includes('user not found')) {
+    return 'No account found for that email. Create an account first.';
+  }
+
+  if (lower.includes('password should be at least')) {
+    return 'Use at least 8 characters for your password.';
+  }
+
+  if (lower.includes('rate limit') || lower.includes('too many') || lower.includes('only request this after')) {
+    return 'Too many attempts. Wait a minute and try again.';
+  }
+
+  if (
+    lower.includes('error sending confirmation email') ||
+    lower.includes('error sending email') ||
+    lower.includes('smtp')
+  ) {
+    return 'We could not send the confirmation email. Wait a minute and try again. If it keeps failing, contact support@zoomies.app.';
+  }
+
+  if (lower.includes('database error saving new user')) {
+    return 'We could not create your student profile. Try again; if it keeps failing, contact support@zoomies.app.';
+  }
+
+  if (lower.includes('signups not allowed') || lower.includes('signup is disabled')) {
+    return 'New sign-ups are temporarily paused. Try again later.';
+  }
+
+  if (lower.includes('failed to fetch') || lower.includes('network request failed')) {
+    return 'Cannot reach the backend. Check your connection and try again.';
+  }
+
+  return message;
+}
