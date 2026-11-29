@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -7,16 +8,16 @@ import { Screen } from '@/components/layout/screen';
 import { PlaceSuggestions } from '@/components/listing/place-suggestions';
 import { RideRow } from '@/components/listing/ride-row';
 import { Button, EmptyState, ErrorState, SearchInput, SkeletonRows, Text } from '@/components/ui';
-import { colors, spacing } from '@/constants/theme';
+import { colors, radius, spacing } from '@/constants/theme';
 import { getCreator, listings, MOCK_NOTICE } from '@/data/mock';
 import { browseRides, toggleInterest } from '@/lib/rides';
 import type { FeedSort } from '@/types/domain';
 import type { ListingRecord } from '@/lib/map';
 
-const SORTS: { value: FeedSort; label: string }[] = [
-  { value: 'HOT', label: 'Hot' },
-  { value: 'NEW', label: 'New' },
-  { value: 'LEAVING', label: 'Leaving soon' },
+const SORTS: { value: FeedSort; label: string; short: string }[] = [
+  { value: 'HOT', label: 'Hot', short: 'Hot' },
+  { value: 'NEW', label: 'New', short: 'New' },
+  { value: 'LEAVING', label: 'Leaving soon', short: 'Soon' },
 ];
 
 const TYPES = ['ALL', 'OFFER', 'LOOKING'] as const;
@@ -27,6 +28,7 @@ export default function ExploreScreen() {
   const [sort, setSort] = useState<FeedSort>('HOT');
   const [type, setType] = useState<(typeof TYPES)[number]>('ALL');
   const [query, setQuery] = useState('');
+  const [sortOpen, setSortOpen] = useState(false);
   const [rows, setRows] = useState<ListingRecord[]>([]);
   const [loading, setLoading] = useState(Boolean(session));
   const [refreshing, setRefreshing] = useState(false);
@@ -90,26 +92,59 @@ export default function ExploreScreen() {
       </Text>
       <Text variant="h2">Leaving campus</Text>
       <SearchInput value={query} onChangeText={setQuery} placeholder="Airport, Majestic, Mysuru" />
-      <View style={styles.spots}>
-        <PlaceSuggestions query={query} onPick={setQuery} />
-      </View>
+      <PlaceSuggestions query={query} onPick={setQuery} />
 
-      <View style={styles.filters}>
-        {SORTS.map((item) => (
-          <Pressable key={item.value} onPress={() => setSort(item.value)} style={styles.filter}>
-            <Text variant="label" color={sort === item.value ? 'accent' : 'muted'}>
-              {item.label}
-            </Text>
-          </Pressable>
-        ))}
-        {TYPES.map((item) => (
-          <Pressable key={item} onPress={() => setType(item)} style={styles.filter}>
-            <Text variant="label" color={type === item ? 'primary' : 'muted'}>
-              {item === 'ALL' ? 'All' : item === 'OFFER' ? 'Offers' : 'Looking'}
-            </Text>
-          </Pressable>
-        ))}
+      <View style={styles.controls}>
+        <View style={styles.segment} accessibilityRole="tablist">
+          {TYPES.map((item) => {
+            const selected = type === item;
+            const label = item === 'ALL' ? 'All' : item === 'OFFER' ? 'Offers' : 'Looking';
+            return (
+              <Pressable
+                key={item}
+                accessibilityRole="tab"
+                accessibilityState={{ selected }}
+                onPress={() => setType(item)}
+                style={[styles.segmentItem, selected ? styles.segmentOn : null]}
+              >
+                <Text variant="label" color={selected ? 'inverse' : 'secondary'}>
+                  {label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Sort by ${SORTS.find((item) => item.value === sort)?.label}`}
+          accessibilityState={{ expanded: sortOpen }}
+          onPress={() => setSortOpen((open) => !open)}
+          style={styles.sort}
+        >
+          <Text variant="label">{SORTS.find((item) => item.value === sort)?.short}</Text>
+          <Ionicons name={sortOpen ? 'chevron-up' : 'chevron-down'} size={16} color={colors.text} />
+        </Pressable>
       </View>
+      {sortOpen ? (
+        <View style={styles.menu}>
+          {SORTS.map((item) => (
+            <Pressable
+              key={item.value}
+              accessibilityRole="button"
+              accessibilityState={{ selected: sort === item.value }}
+              onPress={() => {
+                setSort(item.value);
+                setSortOpen(false);
+              }}
+              style={styles.menuItem}
+            >
+              <Text variant="label" color={sort === item.value ? 'accent' : 'primary'}>
+                {item.label}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
 
       {!session ? (
         <View>
@@ -193,27 +228,55 @@ const styles = StyleSheet.create({
   content: {
     paddingTop: spacing[4],
     paddingBottom: spacing[10],
-  },
-  filters: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
     gap: spacing[3],
-    marginTop: spacing[3],
-    marginBottom: spacing[2],
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border,
   },
-  filter: {
-    minHeight: 44,
+  controls: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing[2],
+  },
+  segment: {
+    flex: 1,
+    flexDirection: 'row',
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    overflow: 'hidden',
+  },
+  segmentItem: {
+    flex: 1,
+    minHeight: spacing[12],
+    alignItems: 'center',
     justifyContent: 'center',
+    paddingHorizontal: spacing[1],
+  },
+  segmentOn: {
+    backgroundColor: colors.accent,
+  },
+  sort: {
+    minHeight: spacing[12],
+    minWidth: spacing[12],
+    paddingHorizontal: spacing[3],
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing[1],
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    backgroundColor: colors.surface,
+  },
+  menu: {
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    backgroundColor: colors.surface,
+  },
+  menuItem: {
+    minHeight: spacing[12],
+    justifyContent: 'center',
+    paddingHorizontal: spacing[3],
   },
   notice: {
     marginBottom: spacing[2],
-  },
-  spots: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing[2],
-    marginTop: spacing[3],
   },
 });

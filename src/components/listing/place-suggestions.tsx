@@ -1,8 +1,10 @@
-import { StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { Chip } from '@/components/ui';
 import { foldPlace, suggestPlaces } from '@/constants/places';
-import { spacing } from '@/constants/theme';
+import { colors, spacing } from '@/constants/theme';
+
+const FADE = [0.15, 0.4, 0.7, 1];
 
 export function PlaceSuggestions({
   query,
@@ -13,23 +15,50 @@ export function PlaceSuggestions({
 }) {
   const places = suggestPlaces(query, query.trim() ? 6 : 8);
   return (
-    <View style={styles.row}>
-      {places.map((place) => (
-        <Chip
-          key={place.id}
-          label={place.name}
-          selected={foldPlace(query) === foldPlace(place.name)}
-          onPress={() => onPick(place.name)}
-        />
-      ))}
+    <View style={styles.wrap}>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.row}
+      >
+        {places.map((place) => (
+          <Chip
+            key={place.id}
+            label={place.name}
+            selected={foldPlace(query) === foldPlace(place.name)}
+            onPress={() => onPick(place.name)}
+          />
+        ))}
+      </ScrollView>
+      <View pointerEvents="none" style={styles.fade}>
+        {FADE.map((opacity, index) => (
+          <View key={index} style={[styles.fadeStep, { opacity }]} />
+        ))}
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  wrap: {
+    position: 'relative',
+  },
   row: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
+    alignItems: 'center',
     gap: spacing[2],
+    paddingRight: spacing[8],
+  },
+  fade: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    width: spacing[8],
+    flexDirection: 'row',
+  },
+  fadeStep: {
+    flex: 1,
+    backgroundColor: colors.background,
   },
 });

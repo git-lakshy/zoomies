@@ -2,9 +2,9 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue } from 'react-native-reanimated';
 
 import { Enter } from '@/components/motion/enter';
-import { bumpSpringTo, moveSpring } from '@/components/motion/spring';
+import { bumpSpringTo } from '@/components/motion/spring';
 import { Avatar, Text } from '@/components/ui';
-import { colors, spacing } from '@/constants/theme';
+import { colors, radius, spacing } from '@/constants/theme';
 import { countLabel, formatClock, formatJourneyDate, formatMoney } from '@/lib/format';
 import { bump } from '@/lib/haptics';
 import type { TravelListing } from '@/types/domain';
@@ -48,51 +48,44 @@ export function RideRow({
     : `${listing.travellerCount} going`;
   const courseLine = [course, year != null ? `Year ${year}` : null].filter(Boolean).join(' · ');
   const reduced = useReducedMotion();
-  const rowScale = useSharedValue(1);
   const interestScale = useSharedValue(1);
-  const rowStyle = useAnimatedStyle(() => ({ transform: [{ scale: rowScale.value }] }));
   const interestStyle = useAnimatedStyle(() => ({ transform: [{ scale: interestScale.value }] }));
 
   return (
     <Enter index={index}>
-    <Animated.View style={[styles.row, rowStyle]}>
+    <View style={styles.row}>
       <View style={[styles.rail, { backgroundColor: rail }]} />
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${listing.origin} to ${listing.destination}`}
         onPress={onPress}
-        onPressIn={() => {
-          if (!reduced) moveSpring(rowScale, 0.98);
-        }}
-        onPressOut={() => {
-          moveSpring(rowScale, 1);
-        }}
-        style={styles.body}
+        style={({ pressed }) => [styles.body, pressed ? styles.pressed : null]}
       >
         {name ? (
           <View style={styles.top}>
-            <Avatar name={name} uri={avatarUrl} size={36} />
+            <Avatar name={name} uri={avatarUrl} size={28} />
             <View style={styles.identity}>
-              <Text variant="bodyStrong" numberOfLines={1}>
+              <Text variant="label" numberOfLines={1}>
                 {name}
               </Text>
               {courseLine ? (
-                <Text variant="caption" color="muted" numberOfLines={1}>
+                <Text variant="caption" color="muted">
                   {courseLine}
                 </Text>
               ) : null}
             </View>
-            <Text variant="meta">{formatClock(listing.departureTime)}</Text>
           </View>
         ) : null}
-        <Text variant="route">{listing.origin}</Text>
-        <Text variant="route" color="secondary">
-          {listing.destination}
-        </Text>
+        <View style={styles.route}>
+          <Text variant="routeSm">{listing.origin}</Text>
+          <Text variant="routeSm" color="secondary">
+            {listing.destination}
+          </Text>
+        </View>
         <View style={styles.bottom}>
           <Text variant="caption" color="secondary" style={styles.meta}>
-            {offer ? 'Offer' : 'Looking'} · {formatJourneyDate(listing.departureDate)}
-            {name ? '' : ` · ${formatClock(listing.departureTime)}`} · {seats}
+            {offer ? 'Offer' : 'Looking'} · {formatJourneyDate(listing.departureDate)} ·{' '}
+            {formatClock(listing.departureTime)} · {seats}
             {detail ? ` · ${detail}` : ''}
             {score != null ? ` · ${score}% match` : ''}
           </Text>
@@ -116,6 +109,7 @@ export function RideRow({
               if (!reduced) bumpSpringTo(interestScale);
               onInterest?.();
             }}
+            hitSlop={spacing[2]}
             style={styles.interest}
           >
             <Animated.View style={interestStyle}>
@@ -133,7 +127,7 @@ export function RideRow({
           {countLabel(comments, 'reply', 'replies')}
         </Text>
       ) : null}
-    </Animated.View>
+    </View>
     </Enter>
   );
 }
@@ -141,23 +135,30 @@ export function RideRow({
 const styles = StyleSheet.create({
   row: {
     position: 'relative',
-    gap: spacing[2],
-    paddingVertical: spacing[4],
+    gap: spacing[1],
+    paddingVertical: spacing[2],
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.border,
   },
   rail: {
     position: 'absolute',
     left: 0,
-    top: spacing[3],
-    bottom: spacing[3],
-    width: 3,
-    borderRadius: 2,
+    top: spacing[2],
+    bottom: spacing[2],
+    width: spacing[1],
+    borderRadius: radius.xs,
   },
   body: {
     flex: 1,
-    gap: 2,
+    gap: spacing[1],
     paddingLeft: spacing[3],
+    borderRadius: radius.sm,
+  },
+  pressed: {
+    backgroundColor: colors.neutralSoft,
+  },
+  route: {
+    gap: 0,
   },
   top: {
     flexDirection: 'row',
@@ -182,7 +183,7 @@ const styles = StyleSheet.create({
     paddingLeft: spacing[3],
   },
   interest: {
-    minHeight: 36,
+    minHeight: spacing[8],
     justifyContent: 'center',
   },
 });
