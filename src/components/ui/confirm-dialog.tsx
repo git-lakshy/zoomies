@@ -45,7 +45,11 @@ export function ConfirmDialog({
   const backdrop = useSharedValue(0);
 
   useEffect(() => {
-    if (!visible) return;
+    if (!visible) {
+      translate.value = reduced ? 0 : 320;
+      backdrop.value = 0;
+      return;
+    }
     backdrop.value = withTiming(1, { duration: reduced ? 1 : 180 });
     translate.value = reduced ? 0 : withSpring(0, { damping: 20, stiffness: 220, mass: 0.7 });
   }, [backdrop, reduced, translate, visible]);
