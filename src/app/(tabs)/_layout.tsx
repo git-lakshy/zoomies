@@ -44,7 +44,9 @@ export default function TabsLayout() {
   const { fontScale } = useWindowDimensions();
   const [messages, setMessages] = useState(0);
   const bottom = Math.max(insets.bottom, spacing[2]);
-  const bar = Math.round((spacing[6] + spacing[5]) * Math.max(fontScale, 1) + bottom);
+  const scale = Math.max(fontScale, 1);
+  const labelLine = Math.round(typography.caption.lineHeight * scale);
+  const bar = spacing[2] + 22 + spacing[1] + labelLine + spacing[3] + bottom;
 
   useEffect(() => {
     if (!session || !profile) return;
@@ -97,6 +99,7 @@ export default function TabsLayout() {
         tabBarHideOnKeyboard: true,
         tabBarShowLabel: true,
         tabBarStyle: [styles.tabBar, { height: bar, paddingBottom: bottom }],
+        tabBarLabelPosition: 'below-icon',
         tabBarLabelStyle: styles.label,
         tabBarItemStyle: styles.item,
       }}
@@ -205,7 +208,6 @@ const styles = StyleSheet.create({
   },
   item: {
     minHeight: layout.minTouchTarget,
-    paddingBottom: spacing[1],
   },
   badge: {
     backgroundColor: colors.accent,
