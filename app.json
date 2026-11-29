@@ -6,8 +6,8 @@
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "zoomies",
-    "userInterfaceStyle": "dark",
-    "backgroundColor": "#101827",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#F3EEE6",
     "ios": {
       "bundleIdentifier": "com.zoomies.app",
       "supportsTablet": false
@@ -15,7 +15,7 @@
     "android": {
       "package": "com.zoomies.app",
       "adaptiveIcon": {
-        "backgroundColor": "#101827",
+        "backgroundColor": "#F3EEE6",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
@@ -26,7 +26,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#101827",
+          "backgroundColor": "#F3EEE6",
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 96
         }

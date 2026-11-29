@@ -40,12 +40,12 @@ export function ScreenHeader({
       </View>
       <View style={styles.center}>
         {title ? (
-          <Text variant="h3" align="center" numberOfLines={1}>
+          <Text variant="h3" numberOfLines={1}>
             {title}
           </Text>
         ) : null}
         {subtitle ? (
-          <Text variant="caption" color="muted" align="center" numberOfLines={1}>
+          <Text variant="caption" color="muted" numberOfLines={1}>
             {subtitle}
           </Text>
         ) : null}
@@ -70,6 +70,6 @@ const styles = StyleSheet.create({
   },
   center: {
     flex: 1,
-    alignItems: 'center',
+    alignItems: 'flex-start',
   },
 });

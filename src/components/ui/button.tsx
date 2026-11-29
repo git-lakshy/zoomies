@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 
 import { colors, opacity, radius, spacing, typography } from '@/constants/theme';
+import { tap } from '@/lib/haptics';
 
 import { Text } from './text';
 
@@ -57,7 +58,7 @@ const variantStyles: Record<
   },
   danger: {
     background: colors.danger,
-    pressed: '#D95A5A',
+    pressed: colors.accentPressed,
     border: colors.danger,
     text: colors.white,
   },
@@ -87,7 +88,16 @@ export function Button({
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={{ disabled: isInactive, busy: loading }}
       testID={testID}
-      onPress={isInactive ? undefined : onPress}
+      onPress={
+        isInactive
+          ? undefined
+          : () => {
+              if (variant === 'primary' || variant === 'danger') {
+                tap();
+              }
+              onPress?.();
+            }
+      }
       disabled={isInactive}
       style={({ pressed }) => [
         styles.base,
@@ -122,7 +132,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: radius.lg,
+    borderRadius: radius.sm,
     borderWidth: 1,
     gap: spacing[2],
   },

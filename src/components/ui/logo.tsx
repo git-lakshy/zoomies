@@ -85,8 +85,8 @@ const styles = StyleSheet.create({
   },
   wordmark: {
     marginTop: 18,
-    fontFamily: fonts.extrabold,
-    letterSpacing: -1.8,
+    fontFamily: fonts.serifBold,
+    letterSpacing: -0.6,
     color: colors.text,
     includeFontPadding: false,
   },

@@ -13,10 +13,10 @@ export interface LoadingStateProps {
 
 export function LoadingState({ label, fill = false, style }: LoadingStateProps) {
   return (
-    <View style={[styles.container, fill ? styles.fill : null, style]}>
+    <View style={[fill ? styles.fill : styles.row, style]}>
       <ActivityIndicator size="small" color={colors.accent} />
       {label ? (
-        <Text variant="bodySm" color="secondary" style={styles.label}>
+        <Text variant="bodySm" color="secondary">
           {label}
         </Text>
       ) : null}
@@ -25,16 +25,17 @@ export function LoadingState({ label, fill = false, style }: LoadingStateProps) 
 }
 
 const styles = StyleSheet.create({
-  container: {
+  row: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: spacing[8],
     gap: spacing[3],
+    paddingVertical: spacing[4],
   },
   fill: {
     flex: 1,
-  },
-  label: {
-    textAlign: 'center',
+    alignItems: 'flex-start',
+    justifyContent: 'center',
+    gap: spacing[3],
+    padding: spacing[5],
   },
 });
