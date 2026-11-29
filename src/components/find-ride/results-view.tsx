@@ -164,7 +164,7 @@ export function ResultsView({ query }: { query: RideSearchQuery }) {
       />
       <View style={styles.page}>
         <View style={styles.queryCard}>
-          <Text variant="route" numberOfLines={2}>
+          <Text variant="route">
             {shownPlace(query.origin)} → {shownPlace(query.destination)}
           </Text>
           {[spelledMatch(query.origin), spelledMatch(query.destination)]
