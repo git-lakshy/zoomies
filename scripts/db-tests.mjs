@@ -555,6 +555,57 @@ try {
   await admin(`drop database if exists ${probeName} with (force)`);
 }
 
+const placeCases = [
+  ['dsce', 'dsce'],
+  ['dayananda sagar', 'dsce'],
+  ['DS college', 'dsce'],
+  ['college', 'dsce'],
+  ['campus', 'dsce'],
+  ['dayanand sagr', 'dsce'],
+  ['DSCE Main Gate', 'dsce'],
+  ['kempegowda', 'airport'],
+  ['KIA', 'airport'],
+  ['BLR', 'airport'],
+  ['airport', 'airport'],
+  ['bengaluru airport', 'airport'],
+  ['airprot', 'airport'],
+  ['Kempegowda Airport T1', 'airport'],
+  ['majestic', 'majestic'],
+  ['ksr', 'majestic'],
+  ['bengaluru city station', 'majestic'],
+  ['KSR Bengaluru Station', 'majestic'],
+  ['yeshwantpur', 'yeshwantpur'],
+  ['Yeshwanthpur Junction', 'yeshwantpur'],
+  ['kr puram', 'kr-puram'],
+  ['kumaraswamy layout metro', 'kumaraswamy'],
+  ['Kumaraswamy Layout', 'kumaraswamy'],
+  ['banashankari', 'banashankari'],
+  ['hostel', 'hostel'],
+  ['DSCE Hostel', 'hostel'],
+];
+for (const [query, id] of placeCases) {
+  const row = await admin('select public.resolve_place($1) as id', [query]);
+  check(`place ${query}`, row.rows[0].id === id, String(row.rows[0].id));
+}
+const airportRide = await publish(ids.riderA, 'Kempegowda Airport T1');
+const otherRide = await publish(ids.riderA, 'Jayanagar 4th Block');
+const seeker = await withUser(ids.riderB);
+const found = await seeker.query(
+  `select search_listings->>'id' as id
+   from public.search_listings('college', 'airprot', $1::date, 7, 'ANY', 1, 'ANY', null, 10, 0)`,
+  [date],
+);
+await finish(seeker, false);
+check(
+  'a typo for the airport finds that ride',
+  found.rows.some((row) => row.id === airportRide),
+  found.rows.map((row) => row.id).join(','),
+);
+check(
+  'an unrelated stop stays out of an airport search',
+  !found.rows.some((row) => row.id === otherRide),
+);
+
 if (failures.length > 0) {
   console.error(failures.map((item) => `FAIL ${item}`).join('\n'));
   process.exit(1);
