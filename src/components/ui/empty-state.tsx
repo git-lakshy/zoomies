@@ -1,6 +1,6 @@
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { spacing } from '@/constants/theme';
+import { colors, radius, spacing } from '@/constants/theme';
 
 import { Button } from './button';
 import { Text } from './text';
@@ -17,9 +17,9 @@ export interface EmptyStateProps {
 export function EmptyState({ title, message, actionLabel, onAction, style }: EmptyStateProps) {
   return (
     <View style={[styles.container, style]}>
-      <Text variant="h3">{title}</Text>
+      <Text variant="label">{title}</Text>
       {message ? (
-        <Text variant="bodySm" color="secondary" style={styles.message}>
+        <Text variant="bodySm" color="secondary">
           {message}
         </Text>
       ) : null}
@@ -30,7 +30,6 @@ export function EmptyState({ title, message, actionLabel, onAction, style }: Emp
           variant="secondary"
           size="sm"
           fullWidth={false}
-          style={styles.action}
         />
       ) : null}
     </View>
@@ -40,14 +39,11 @@ export function EmptyState({ title, message, actionLabel, onAction, style }: Emp
 const styles = StyleSheet.create({
   container: {
     alignItems: 'flex-start',
-    paddingVertical: spacing[6],
-    paddingHorizontal: spacing[1],
     gap: spacing[2],
-  },
-  message: {
-    maxWidth: 320,
-  },
-  action: {
-    marginTop: spacing[2],
+    padding: spacing[4],
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: colors.borderStrong,
+    borderRadius: radius.lg,
   },
 });

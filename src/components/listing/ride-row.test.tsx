@@ -50,6 +50,6 @@ describe('RideRow', () => {
         }}
       />,
     );
-    expect(view.getByText('Not a confirmed ride')).toBeTruthy();
+    expect(view.getByText(/Not a confirmed ride/)).toBeTruthy();
   });
 });

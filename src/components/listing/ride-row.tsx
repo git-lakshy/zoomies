@@ -1,11 +1,12 @@
+import { Ionicons } from '@expo/vector-icons';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue } from 'react-native-reanimated';
 
 import { Enter } from '@/components/motion/enter';
 import { bumpSpringTo } from '@/components/motion/spring';
-import { Avatar, Text } from '@/components/ui';
+import { Text } from '@/components/ui';
 import { colors, radius, spacing } from '@/constants/theme';
-import { countLabel, formatClock, formatJourneyDate, formatMoney } from '@/lib/format';
+import { formatClock, formatJourneyDate, formatMoney } from '@/lib/format';
 import { bump } from '@/lib/haptics';
 import type { TravelListing } from '@/types/domain';
 
@@ -30,7 +31,6 @@ export function RideRow({
   name,
   course,
   year,
-  avatarUrl,
   score,
   interest,
   interested,
@@ -46,144 +46,150 @@ export function RideRow({
   const seats = offer
     ? `${listing.seatsAvailable}/${listing.totalSeats} seats`
     : `${listing.travellerCount} going`;
-  const courseLine = [course, year != null ? `Year ${year}` : null].filter(Boolean).join(' · ');
+  const who = [
+    name,
+    course,
+    year != null ? `Yr ${year}` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
   const reduced = useReducedMotion();
   const interestScale = useSharedValue(1);
   const interestStyle = useAnimatedStyle(() => ({ transform: [{ scale: interestScale.value }] }));
 
   return (
     <Enter index={index}>
-    <View style={styles.row}>
-      <View style={[styles.rail, { backgroundColor: rail }]} />
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${listing.origin} to ${listing.destination}`}
         onPress={onPress}
-        style={({ pressed }) => [styles.body, pressed ? styles.pressed : null]}
+        style={({ pressed }) => [styles.row, pressed ? styles.pressed : null]}
       >
-        {name ? (
-          <View style={styles.top}>
-            <Avatar name={name} uri={avatarUrl} size={28} />
-            <View style={styles.identity}>
-              <Text variant="label" numberOfLines={1}>
-                {name}
+        <View style={[styles.rail, { backgroundColor: rail }]} />
+        <View style={styles.body}>
+          <View style={styles.routeRow}>
+            <View style={styles.route}>
+              <Text variant="routeSm" numberOfLines={1}>
+                {listing.origin}
               </Text>
-              {courseLine ? (
-                <Text variant="caption" color="muted">
-                  {courseLine}
-                </Text>
-              ) : null}
+              <Text variant="routeSm" color="secondary" numberOfLines={1}>
+                {listing.destination}
+              </Text>
+            </View>
+            <View style={styles.when}>
+              <Text variant="meta">{formatClock(listing.departureTime)}</Text>
+              <Text variant="caption" color="muted">
+                {formatJourneyDate(listing.departureDate)}
+              </Text>
             </View>
           </View>
-        ) : null}
-        <View style={styles.route}>
-          <Text variant="routeSm">{listing.origin}</Text>
-          <Text variant="routeSm" color="secondary">
-            {listing.destination}
-          </Text>
-        </View>
-        <View style={styles.bottom}>
-          <Text variant="caption" color="secondary" style={styles.meta}>
-            {offer ? 'Offer' : 'Looking'} · {formatJourneyDate(listing.departureDate)} ·{' '}
-            {formatClock(listing.departureTime)} · {seats}
-            {detail ? ` · ${detail}` : ''}
-            {score != null ? ` · ${score}% match` : ''}
-          </Text>
-          <Text variant="meta" color={offer ? 'success' : 'primary'}>
-            {fare == null ? '—' : formatMoney(fare)}
-          </Text>
-        </View>
-        {!offer ? (
-          <Text variant="caption" color="muted">
-            Not a confirmed ride
-          </Text>
-        ) : null}
-      </Pressable>
-      {onInterest ? (
-        <View style={styles.chatter}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={countLabel(interest ?? 0, 'interested', 'interested')}
-            onPress={() => {
-              bump();
-              if (!reduced) bumpSpringTo(interestScale);
-              onInterest?.();
-            }}
-            hitSlop={spacing[2]}
-            style={styles.interest}
-          >
-            <Animated.View style={interestStyle}>
-            <Text variant="label" color={interested ? 'accent' : 'secondary'}>
-              {interested ? '▲' : '△'} {countLabel(interest ?? 0, 'interested', 'interested')}
+          <View style={styles.metaRow}>
+            <Text variant="overline" color={offer ? 'success' : 'secondary'}>
+              {offer ? 'Offer' : 'Looking'}
             </Text>
-            </Animated.View>
-          </Pressable>
-          <Text variant="caption" color="muted">
-            {countLabel(comments ?? 0, 'reply', 'replies')}
-          </Text>
+            <Text variant="caption" color="secondary">
+              {seats}
+              {detail ? ` · ${detail}` : ''}
+              {score != null ? ` · ${score}%` : ''}
+              {!offer ? ' · Not a confirmed ride' : ''}
+            </Text>
+            <Text variant="meta" color={offer ? 'success' : 'muted'} style={styles.fare}>
+              {offer ? formatMoney(fare) : '~'}
+            </Text>
+          </View>
+          {who || onInterest || comments != null ? (
+            <View style={styles.footer}>
+              <Text variant="caption" color="muted" numberOfLines={1} style={styles.who}>
+                {who}
+              </Text>
+              {onInterest ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`${interest ?? 0} interested`}
+                  hitSlop={spacing[1]}
+                  onPress={() => {
+                    bump();
+                    if (!reduced) bumpSpringTo(interestScale);
+                    onInterest();
+                  }}
+                >
+                  <Animated.View style={[styles.count, interestStyle]}>
+                    <Ionicons
+                      name={interested ? 'caret-up' : 'caret-up-outline'}
+                      size={16}
+                      color={interested ? colors.accent : colors.textMuted}
+                    />
+                    <Text variant="caption" color={interested ? 'accent' : 'muted'}>
+                      {interest ?? 0}
+                    </Text>
+                  </Animated.View>
+                </Pressable>
+              ) : null}
+              {comments != null ? (
+                <View style={styles.count}>
+                  <Ionicons name="chatbubble-outline" size={16} color={colors.textMuted} />
+                  <Text variant="caption" color="muted">
+                    {comments}
+                  </Text>
+                </View>
+              ) : null}
+            </View>
+          ) : null}
         </View>
-      ) : comments != null && comments > 0 ? (
-        <Text variant="caption" color="muted">
-          {countLabel(comments, 'reply', 'replies')}
-        </Text>
-      ) : null}
-    </View>
+      </Pressable>
     </Enter>
   );
 }
 
 const styles = StyleSheet.create({
   row: {
-    position: 'relative',
-    gap: spacing[1],
-    paddingVertical: spacing[2],
+    flexDirection: 'row',
+    gap: spacing[3],
+    paddingVertical: spacing[3],
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.border,
   },
+  pressed: {
+    backgroundColor: colors.neutralSoft,
+  },
   rail: {
-    position: 'absolute',
-    left: 0,
-    top: spacing[2],
-    bottom: spacing[2],
-    width: spacing[1],
+    width: 3,
     borderRadius: radius.xs,
   },
   body: {
     flex: 1,
     gap: spacing[1],
-    paddingLeft: spacing[3],
-    borderRadius: radius.sm,
   },
-  pressed: {
-    backgroundColor: colors.neutralSoft,
+  routeRow: {
+    flexDirection: 'row',
+    gap: spacing[3],
   },
   route: {
-    gap: 0,
+    flex: 1,
   },
-  top: {
+  when: {
+    alignItems: 'flex-end',
+  },
+  metaRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing[2],
   },
-  identity: {
-    flex: 1,
+  fare: {
+    marginLeft: 'auto',
   },
-  bottom: {
+  footer: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing[3],
   },
-  meta: {
+  who: {
     flex: 1,
   },
-  chatter: {
+  count: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing[4],
-    paddingLeft: spacing[3],
-  },
-  interest: {
+    gap: spacing[1],
     minHeight: spacing[8],
-    justifyContent: 'center',
   },
 });
