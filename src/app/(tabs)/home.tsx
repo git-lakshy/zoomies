@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { useAuth } from '@/components/auth/auth-provider';
@@ -32,7 +32,15 @@ import {
   MOCK_NOTICE,
   unreadNotificationCount,
 } from '@/data/mock';
-import { countLabel, firstName, formatLongDate, formatMoney } from '@/lib/format';
+import {
+  countLabel,
+  departureHasPassed,
+  firstName,
+  formatClock,
+  formatJourneyDate,
+  formatLongDate,
+  formatMoney,
+} from '@/lib/format';
 import { groupNotes } from '@/lib/notes';
 import type { ListingRecord } from '@/lib/map';
 import {
@@ -110,7 +118,10 @@ function LiveHome() {
     return () => clearTimeout(timer);
   }, [load]);
 
+  const inFlight = useRef(false);
   const decide = async (id: string, approve: boolean) => {
+    if (inFlight.current) return;
+    inFlight.current = true;
     setBusy(id);
     setActionError(null);
     try {
@@ -120,12 +131,17 @@ function LiveHome() {
     } catch (caught) {
       setActionError(caught instanceof Error ? caught.message : 'Could not update that request');
     } finally {
+      inFlight.current = false;
       setBusy(null);
     }
   };
 
   const upcoming = [...owned, ...joined]
-    .filter((listing) => ['OPEN', 'FULL', 'CLOSED'].includes(listing.status))
+    .filter(
+      (listing) =>
+        ['OPEN', 'FULL', 'CLOSED'].includes(listing.status) &&
+        !departureHasPassed(listing.departureDate, listing.departureTime),
+    )
     .sort((a, b) =>
       `${a.departureDate}${a.departureTime}`.localeCompare(`${b.departureDate}${b.departureTime}`),
     );
@@ -154,7 +170,7 @@ function LiveHome() {
             {next ? (
               <NextRide
                 listing={next}
-                hosting={next.creatorId === profile?.id}
+                mine={next.creatorId === profile?.id}
                 onDetails={() => router.push({ pathname: '/listing/[id]', params: { id: next.id } })}
                 onChat={async () => {
                   const threads = await loadInbox().catch(() => []);
@@ -459,14 +475,28 @@ function Actions({ disabled = false }: { disabled?: boolean }) {
   );
 }
 
+function statusWord(status: string): string {
+  if (status === 'OPEN') return 'Open';
+  if (status === 'FULL') return 'Full';
+  if (status === 'CLOSED') return 'Closed';
+  if (status === 'CANCELLED') return 'Cancelled';
+  if (status === 'COMPLETED') return 'Completed';
+  return status;
+}
+
+function rideRole(listing: TravelListing, mine: boolean): string {
+  if (listing.listingType === 'LOOKING') return 'Looking';
+  return mine ? 'Hosting' : 'You have a seat';
+}
+
 function NextRide({
   listing,
-  hosting,
+  mine,
   onDetails,
   onChat,
 }: {
   listing: TravelListing;
-  hosting: boolean;
+  mine: boolean;
   onDetails: () => void;
   onChat: () => void;
 }) {
@@ -483,9 +513,12 @@ function NextRide({
         <Text variant="route" color="secondary">
           {listing.destination}
         </Text>
+        <Text variant="meta">
+          {formatJourneyDate(listing.departureDate)} · {formatClock(listing.departureTime)}
+        </Text>
         <View style={styles.heroMeta}>
           <Text variant="caption" color="secondary">
-            {hosting ? 'Hosting' : 'You have a seat'} · {listing.status}
+            {rideRole(listing, mine)} · {statusWord(listing.status)}
           </Text>
           <Text variant="meta" color={offer ? 'success' : 'muted'}>
             {offer ? formatMoney(fare) : '~'}
