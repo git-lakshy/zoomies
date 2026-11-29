@@ -19,6 +19,7 @@ import { authErrorMessage } from '@/lib/auth';
 import { departureHasPassed } from '@/lib/format';
 import { groupNotes } from '@/lib/notes';
 import {
+  loadListingsByIds,
   loadMyMemberships,
   loadNotifications,
   loadOwnedListings,
@@ -53,7 +54,15 @@ export default function ProfileScreen() {
         return happened && listing.seatsAvailable < listing.totalSeats;
       }).length,
     );
-    setTaken(memberships.filter((row) => row.status === 'ACTIVE').length);
+    const active = memberships.filter((row) => row.status === 'ACTIVE');
+    const joined = await loadListingsByIds(active.map((row) => row.listingId));
+    setTaken(
+      joined.filter(
+        (listing) =>
+          listing.status === 'COMPLETED' ||
+          departureHasPassed(listing.departureDate, listing.departureTime),
+      ).length,
+    );
     setPosts(owned.length);
     setActivity(groupNotes(notes).slice(0, 4));
   }, [profile]);
