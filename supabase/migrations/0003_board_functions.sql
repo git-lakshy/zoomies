@@ -416,8 +416,6 @@ begin
 end;
 $$;
 
-drop function if exists public.search_listings(text, text, date, int, text, int, text, numeric, int);
-
 create or replace function public.search_listings(
   p_origin text,
   p_destination text,
@@ -563,8 +561,6 @@ begin
   order by (value->>'score')::int desc, value->>'departureDate', value->>'departureTime';
 end;
 $$;
-
-drop function if exists public.browse_listings(text, text, text, int, timestamptz, int);
 
 create or replace function public.browse_listings(
   p_sort text,
