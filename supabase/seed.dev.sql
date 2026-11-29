@@ -2,6 +2,8 @@
 -- Example: aanya.rao.dev@students.zoomies.test
 -- Load with npm run seed:dev. This file is not part of sql_paths.
 
+begin;
+
 do $$
 begin
   if current_setting('zoomies.local_seed', true) is distinct from 'on' then
@@ -1618,4 +1620,6 @@ values
   ('00000000-0000-4000-a000-000000000001', 'REQUEST_RECEIVED', 'Seat request', 'Kabir asked for 1 seat.', '00000000-0000-4000-b000-000000000001', now() - interval '3 hours'),
   ('00000000-0000-4000-a000-000000000001', 'REQUEST_RECEIVED', 'Seat request', 'Meher asked for 1 seat.', '00000000-0000-4000-b000-000000000001', now() - interval '2 hours'),
   ('00000000-0000-4000-a000-000000000001', 'MATCH_SUGGESTION', 'Not a confirmed ride', 'A student wants to coordinate a cab.', '00000000-0000-4000-b000-000000000003', now() - interval '40 minutes');
+
+commit;
 
