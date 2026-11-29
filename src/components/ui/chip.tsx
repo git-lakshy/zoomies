@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Pressable, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 
-import { colors, fonts, radius, spacing } from '@/constants/theme';
+import { colors, layout, radius, spacing } from '@/constants/theme';
 import type { IconName } from '@/types/ui';
 
 import { Text } from './text';
@@ -43,14 +43,7 @@ export function Chip({
       ]}
     >
       {icon ? <Ionicons name={icon} size={15} color={foreground} style={styles.icon} /> : null}
-      <Text
-        style={{
-          fontFamily: fonts.semibold,
-          fontSize: 13,
-          lineHeight: 17,
-          color: foreground,
-        }}
-      >
+      <Text variant="label" style={{ color: foreground }}>
         {label}
       </Text>
     </Pressable>
@@ -61,12 +54,12 @@ const styles = StyleSheet.create({
   base: {
     flexDirection: 'row',
     alignItems: 'center',
-    height: 38,
-    paddingHorizontal: spacing[3] + 2,
+    minHeight: layout.minTouchTarget,
+    paddingHorizontal: spacing[3],
     borderRadius: radius.full,
     borderWidth: 1,
   },
   icon: {
-    marginRight: spacing[1] + 1,
+    marginRight: spacing[1],
   },
 });

@@ -10,7 +10,7 @@ import {
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue } from 'react-native-reanimated';
 
 import { moveSpring } from '@/components/motion/spring';
-import { colors, opacity, radius, spacing, typography } from '@/constants/theme';
+import { colors, layout, opacity, radius, spacing, typography } from '@/constants/theme';
 import { tap } from '@/lib/haptics';
 
 import { Text } from './text';
@@ -33,7 +33,11 @@ export interface ButtonProps {
   testID?: string;
 }
 
-const heights: Record<ButtonSize, number> = { sm: 42, md: 52, lg: 56 };
+const heights: Record<ButtonSize, number> = {
+  sm: layout.minTouchTarget,
+  md: spacing[12],
+  lg: spacing[12] + spacing[2],
+};
 const horizontalPadding: Record<ButtonSize, number> = { sm: 16, md: 20, lg: 24 };
 
 const variantStyles: Record<
@@ -115,7 +119,8 @@ export function Button({
         styles.base,
         fullWidth ? styles.fill : null,
         {
-          height: heights[size],
+          minHeight: heights[size],
+          paddingVertical: spacing[2],
           paddingHorizontal: horizontalPadding[size],
           backgroundColor: pressed ? palette.pressed : palette.background,
           borderColor: palette.border,

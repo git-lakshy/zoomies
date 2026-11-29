@@ -12,13 +12,13 @@ export const colors = {
   border: '#E0D5C6',
   borderStrong: '#C9B8A4',
 
-  accent: '#D23B2A',
-  accentPressed: '#B12E20',
+  accent: '#C43222',
+  accentPressed: '#A3281C',
   accentSoft: 'rgba(210, 59, 42, 0.10)',
 
   text: '#1C1612',
   textSecondary: '#5E554C',
-  textMuted: '#8A7E72',
+  textMuted: '#6B5F54',
   textInverse: '#FFFCF8',
 
   success: '#1F7A4D',
@@ -104,6 +104,12 @@ export const typography = {
     fontSize: 22,
     lineHeight: 28,
     letterSpacing: -0.3,
+  },
+  routeSm: {
+    fontFamily: fonts.serif,
+    fontSize: 17,
+    lineHeight: 22,
+    letterSpacing: -0.2,
   },
   body: {
     fontFamily: fonts.regular,

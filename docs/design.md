@@ -17,8 +17,8 @@ Students talking to students. Short, specific, a little dry. "2 seats · Fri 6:3
 | border        | `#E0D5C6` | Hairlines                              |
 | text          | `#1C1612` | Ink                                    |
 | textSecondary | `#5E554C` | Supporting                             |
-| textMuted     | `#8A7E72` | Meta                                   |
-| accent        | `#D23B2A` | The one stamp: primary actions, unread |
+| textMuted     | `#6B5F54` | Meta. 5.3:1 on the paper               |
+| accent        | `#C43222` | The one stamp: primary actions, unread |
 | success       | `#1F7A4D` | Open seats, verified, OFFER            |
 | info          | `#24557A` | LOOKING                                |
 | warning       | `#8A5A12` | Pending                                |
@@ -34,7 +34,7 @@ Borrowed from transit boards and campus feeds: the route is a poster, the rest i
 - Figtree for UI and body. A plain grotesque with a slight warmth, so labels do not fight the serif. SIL Open Font License 1.1, Erik Kennedy.
 - IBM Plex Mono for times, fares, and seat counts. SIL Open Font License 1.1, IBM.
 
-Loaded with expo-font. Scale, size/line height: display 44/52, h1 34/42, h2 28/36, route 22/28, h3 20/28, body 16/24, bodySm 15/22, label 14/20, caption 12/18, meta 13/18, overline 11/16 with wide tracking.
+Loaded with expo-font. Scale, size/line height: display 44/52, h1 34/42, h2 28/36, route 22/28, routeSm 17/22, h3 20/28, body 16/24, bodySm 15/22, label 14/20, caption 12/18, meta 13/18, overline 11/16 with wide tracking. A board row uses routeSm so several rides fit on a phone.
 
 ## Spacing and shape
 

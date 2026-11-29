@@ -8,7 +8,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 
-import { colors, radius, spacing, typography } from '@/constants/theme';
+import { colors, layout, radius, spacing, typography } from '@/constants/theme';
 
 export interface SearchInputProps {
   value: string;
@@ -62,8 +62,9 @@ const styles = StyleSheet.create({
   container: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing[2] + 2,
-    height: 52,
+    gap: spacing[2],
+    minHeight: layout.minTouchTarget,
+    paddingVertical: spacing[2],
     paddingHorizontal: spacing[4],
     backgroundColor: colors.input,
     borderWidth: 1,
