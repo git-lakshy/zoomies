@@ -30,6 +30,7 @@ import {
   unreadNotificationCount,
 } from '@/data/mock';
 import { countLabel, firstName, formatLongDate } from '@/lib/format';
+import { groupNotes } from '@/lib/notes';
 import type { ListingRecord } from '@/lib/map';
 import {
   loadListingsByIds,
@@ -168,10 +169,9 @@ function LiveHome() {
               onAction={() => router.push('/(tabs)/explore')}
             />
             {suggestions.length === 0 ? (
-              <EmptyState
-                title="No matches yet"
-                message="Post a ride or a request and similar ones show up here."
-              />
+              <Text variant="bodySm" color="muted">
+                No similar rides yet.
+              </Text>
             ) : (
               suggestions.map((row) => (
                 <RideRow
@@ -240,16 +240,6 @@ function LiveHome() {
       ) : null}
     </Screen>
   );
-}
-
-function groupNotes(notes: NoteRow[]): { note: NoteRow; count: number }[] {
-  const groups: { note: NoteRow; count: number }[] = [];
-  for (const note of notes) {
-    const last = groups[groups.length - 1];
-    if (last && last.note.title === note.title) last.count += 1;
-    else groups.push({ note, count: 1 });
-  }
-  return groups;
 }
 
 function PreviewHome() {

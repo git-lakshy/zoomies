@@ -16,6 +16,8 @@ import {
 } from '@/components/ui';
 import { colors, spacing } from '@/constants/theme';
 import { authErrorMessage } from '@/lib/auth';
+import { departureHasPassed } from '@/lib/format';
+import { groupNotes } from '@/lib/notes';
 import {
   loadMyMemberships,
   loadNotifications,
@@ -42,8 +44,16 @@ export default function ProfileScreen() {
       loadMyMemberships(profile.id),
       loadNotifications(),
     ]);
-    setGiven(owned.filter((listing) => listing.listingType === 'OFFER').length);
-    setTaken(memberships.filter((row) => row.status === 'ACTIVE' || row.status === 'LEFT').length);
+    setGiven(
+      owned.filter((listing) => {
+        if (listing.listingType !== 'OFFER' || listing.status === 'CANCELLED') return false;
+        const happened =
+          listing.status === 'COMPLETED' ||
+          departureHasPassed(listing.departureDate, listing.departureTime);
+        return happened && listing.seatsAvailable < listing.totalSeats;
+      }).length,
+    );
+    setTaken(memberships.filter((row) => row.status === 'ACTIVE').length);
     setPosts(owned.length);
     setActivity(groupNotes(notes).slice(0, 4));
   }, [profile]);
@@ -214,16 +224,6 @@ function Stat({ value, label }: { value: string; label: string }) {
       </Text>
     </View>
   );
-}
-
-function groupNotes(notes: NoteRow[]): { note: NoteRow; count: number }[] {
-  const groups: { note: NoteRow; count: number }[] = [];
-  for (const note of notes) {
-    const last = groups[groups.length - 1];
-    if (last && last.note.title === note.title) last.count += 1;
-    else groups.push({ note, count: 1 });
-  }
-  return groups;
 }
 
 const styles = StyleSheet.create({
