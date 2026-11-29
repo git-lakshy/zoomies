@@ -32,6 +32,7 @@ export interface ButtonProps {
   accessibilityLabel?: string;
   testID?: string;
   hitSlop?: number;
+  selected?: boolean;
 }
 
 const heights: Record<ButtonSize, number> = {
@@ -97,6 +98,7 @@ export function Button({
   accessibilityLabel,
   testID,
   hitSlop,
+  selected = false,
 }: ButtonProps) {
   const palette = variantStyles[variant];
   const isInactive = disabled || loading;
@@ -110,7 +112,7 @@ export function Button({
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel ?? label}
-        accessibilityState={{ disabled: isInactive, busy: loading }}
+        accessibilityState={{ disabled: isInactive, busy: loading, selected }}
         testID={testID}
         onPressIn={() => {
           if (!reduced && !isInactive) moveSpring(scale, 0.97);
@@ -136,8 +138,12 @@ export function Button({
             minHeight: heights[size],
             paddingVertical: spacing[2],
             paddingHorizontal: horizontalPadding[size],
-            backgroundColor: pressed ? palette.pressed : palette.background,
-            borderColor: palette.border,
+            backgroundColor: pressed
+              ? palette.pressed
+              : selected
+                ? colors.accentSoft
+                : palette.background,
+            borderColor: selected ? colors.accent : palette.border,
             opacity: disabled && !loading ? opacity.disabled : 1,
           },
         ]}
@@ -147,7 +153,10 @@ export function Button({
         ) : icon && iconPosition === 'left' ? (
           <View style={styles.iconLeft}>{icon}</View>
         ) : null}
-        <Text style={[labelStyle, { color: palette.text }]} numberOfLines={1}>
+        <Text
+          style={[labelStyle, { color: selected ? colors.accent : palette.text }]}
+          numberOfLines={1}
+        >
           {label}
         </Text>
         {!loading && icon && iconPosition === 'right' ? (

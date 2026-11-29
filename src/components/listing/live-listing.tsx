@@ -252,9 +252,14 @@ export function LiveListing({ id }: { id: string }) {
         !mine && offer && listing.status === 'OPEN' ? (
           <View style={styles.footerRow}>
             <Button
-              label={`Interested · ${detail.interestCount}`}
+              label={
+                detail.viewerInterested
+                  ? `Interested ✓ · ${detail.interestCount}`
+                  : `Interested · ${detail.interestCount}`
+              }
               variant="secondary"
               size="sm"
+              selected={detail.viewerInterested}
               loading={busy}
               onPress={() => {
                 if (!profile) {
@@ -289,6 +294,19 @@ export function LiveListing({ id }: { id: string }) {
             <Text variant="h2">{listing.origin}</Text>
             <Text variant="h2" color="secondary">
               {listing.destination}
+            </Text>
+            <Text variant="caption" color="secondary">
+              {listing.status === 'OPEN'
+                ? 'Open'
+                : listing.status === 'FULL'
+                  ? 'Full'
+                  : listing.status === 'CLOSED'
+                    ? 'Closed'
+                    : listing.status === 'CANCELLED'
+                      ? 'Cancelled'
+                      : listing.status === 'COMPLETED'
+                        ? 'Completed'
+                        : listing.status}
             </Text>
           </View>
         </View>
