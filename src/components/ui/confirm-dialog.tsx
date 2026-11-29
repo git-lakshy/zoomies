@@ -14,6 +14,7 @@ export interface ConfirmDialogProps {
   /** Red confirm button for destructive actions (cancel ride, block user). */
   destructive?: boolean;
   loading?: boolean;
+  error?: string | null;
   onConfirm: () => void;
   onCancel: () => void;
 }
@@ -26,6 +27,7 @@ export function ConfirmDialog({
   cancelLabel = 'Cancel',
   destructive = false,
   loading = false,
+  error,
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
@@ -48,6 +50,11 @@ export function ConfirmDialog({
           {message ? (
             <Text variant="bodySm" color="secondary" style={styles.message}>
               {message}
+            </Text>
+          ) : null}
+          {error ? (
+            <Text variant="caption" color="danger" style={styles.message}>
+              {error}
             </Text>
           ) : null}
           <View style={styles.actions}>

@@ -61,8 +61,11 @@ export function LiveListing({ id }: { id: string }) {
     title: string;
     message: string;
     destructive: boolean;
+    confirmLabel: string;
+    cancelLabel: string;
     work: () => Promise<void>;
   } | null>(null);
+  const [confirmError, setConfirmError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -89,11 +92,14 @@ export function LiveListing({ id }: { id: string }) {
   const run = async (work: () => Promise<void>) => {
     setBusy(true);
     setError(null);
+    setConfirmError(null);
     try {
       await work();
       await load();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'That did not go through');
+      const message = caught instanceof Error ? caught.message : 'That did not go through';
+      if (confirm) setConfirmError(message);
+      else setError(message);
     } finally {
       setBusy(false);
     }
@@ -150,6 +156,7 @@ export function LiveListing({ id }: { id: string }) {
     const booked =
       offer && listing.listingType === 'OFFER' ? listing.totalSeats - listing.seatsAvailable : 0;
     if (status === 'CANCELLED') {
+      setConfirmError(null);
       setConfirm({
         title: 'Cancel this ride?',
         message:
@@ -157,24 +164,32 @@ export function LiveListing({ id }: { id: string }) {
             ? `${countLabel(booked, 'booked seat')} will be dropped. Those riders are notified and lose the chat. This cannot be undone.`
             : 'The post comes down. This cannot be undone.',
         destructive: true,
+        confirmLabel: 'Cancel ride',
+        cancelLabel: 'Keep ride',
         work: () => setListingStatus(listing.id, status),
       });
       return;
     }
     if (status === 'COMPLETED') {
+      setConfirmError(null);
       setConfirm({
         title: 'Mark this ride completed?',
         message: 'This closes the ride as done. You cannot undo it.',
         destructive: true,
+        confirmLabel: 'Mark completed',
+        cancelLabel: 'Not yet',
         work: () => setListingStatus(listing.id, status),
       });
       return;
     }
     if (status === 'CLOSED') {
+      setConfirmError(null);
       setConfirm({
         title: 'Close this ride?',
         message: 'You stop taking new people. Anyone already in stays.',
         destructive: false,
+        confirmLabel: 'Close ride',
+        cancelLabel: 'Keep open',
         work: () => setListingStatus(listing.id, status),
       });
       return;
@@ -183,10 +198,13 @@ export function LiveListing({ id }: { id: string }) {
   };
 
   const askLeave = () => {
+    setConfirmError(null);
     setConfirm({
       title: 'Leave this ride?',
       message: 'Your seat goes back to the host, and you lose the ride chat.',
       destructive: true,
+      confirmLabel: 'Leave ride',
+      cancelLabel: 'Stay',
       work: () => leaveRide(listing.id),
     });
   };
@@ -444,11 +462,16 @@ export function LiveListing({ id }: { id: string }) {
         visible={confirm != null}
         title={confirm?.title ?? ''}
         message={confirm?.message}
-        confirmLabel="Confirm"
+        confirmLabel={confirm?.confirmLabel ?? 'Confirm'}
+        cancelLabel={confirm?.cancelLabel ?? 'Cancel'}
         destructive={confirm?.destructive}
         loading={busy}
+        error={confirmError}
         onCancel={() => {
-          if (!busy) setConfirm(null);
+          if (!busy) {
+            setConfirm(null);
+            setConfirmError(null);
+          }
         }}
         onConfirm={() => {
           const work = confirm?.work;
