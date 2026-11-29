@@ -70,8 +70,6 @@ export const radius = {
   sm: 4,
   md: 8,
   lg: 12,
-  xl: 16,
-  xxl: 20,
   full: 999,
 } as const;
 
@@ -167,7 +165,7 @@ export const shadows = {
 export const layout = {
   screenPadding: spacing[5],
   maxContentWidth: 560,
-  tabBarHeight: 64,
+  tabBarHeight: 56,
   minTouchTarget: 44,
 } as const;
 

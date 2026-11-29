@@ -126,8 +126,8 @@ const styles = StyleSheet.create({
   },
   sheet: {
     backgroundColor: colors.surfaceRaised,
-    borderTopLeftRadius: radius.xl,
-    borderTopRightRadius: radius.xl,
+    borderTopLeftRadius: radius.lg,
+    borderTopRightRadius: radius.lg,
     borderWidth: 1,
     borderColor: colors.border,
     paddingHorizontal: spacing[5],

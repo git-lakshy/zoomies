@@ -38,7 +38,7 @@ Loaded with expo-font. Scale, size/line height: display 44/52, h1 34/42, h2 28/3
 
 ## Spacing and shape
 
-4pt scale. Screen padding 20. Sections breathe: home stacks with 24 between blocks, rows use 16 vertical padding and a hairline, cards pad 20. Place names sit larger than the meta line under them. Radius stays small: 4 on buttons, 8 on sheets, a top radius only on the confirm sheet, 999 only on avatars. Touch targets stay at least 44.
+4pt scale. Screen padding 20. Sections breathe: home stacks with 24 between blocks, rows use 16 vertical padding and a hairline, cards pad 20. Place names sit larger than the meta line under them. Radius is 2, 4, 8, 12, and full. Buttons use 4, sheets use 8, the confirm sheet uses 12 on the top corners, and avatars use full. Touch targets stay at least 44.
 
 ## Motion
 
