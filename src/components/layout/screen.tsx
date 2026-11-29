@@ -52,6 +52,8 @@ function WebPull({
   const atTop = useRef(true);
   const startY = useRef<number | null>(null);
   const armed = useRef(true);
+  const lastWheelAt = useRef(0);
+  const gestureAtTop = useRef(false);
   const indicatorStyle = useAnimatedStyle(() => ({
     height: pull.value,
     opacity: pull.value > 8 ? 1 : 0,
@@ -106,7 +108,11 @@ function WebPull({
       {...(Platform.OS === 'web'
         ? {
             onWheel: (event: { nativeEvent: { deltaY?: number } }) => {
-              if (!atTop.current) return;
+              const now = Date.now();
+              const fresh = now - lastWheelAt.current > 150;
+              lastWheelAt.current = now;
+              if (fresh) gestureAtTop.current = atTop.current;
+              if (!gestureAtTop.current || !atTop.current) return;
               const delta = event.nativeEvent.deltaY ?? 0;
               if (delta < -8) {
                 const next = Math.min(72, pull.value + 16);
@@ -114,7 +120,6 @@ function WebPull({
                 if (next > 56) release(next);
               } else if (delta > 0) {
                 setMotion(pull, 0);
-                armed.current = true;
               }
             },
           }
