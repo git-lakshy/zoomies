@@ -53,6 +53,17 @@ export function RideRow({
   ]
     .filter(Boolean)
     .join(' · ');
+  const money = offer ? formatMoney(fare) : fare != null ? `budget about ${formatMoney(fare)}` : null;
+  const rowLabel = [
+    `${listing.origin} to ${listing.destination}`,
+    formatClock(listing.departureTime),
+    formatJourneyDate(listing.departureDate),
+    offer ? 'Offer' : 'Looking',
+    seats,
+    money,
+  ]
+    .filter(Boolean)
+    .join(', ');
   const reduced = useReducedMotion();
   const interestScale = useSharedValue(1);
   const interestStyle = useAnimatedStyle(() => ({ transform: [{ scale: interestScale.value }] }));
@@ -64,7 +75,7 @@ export function RideRow({
         <View style={styles.body}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={`${listing.origin} to ${listing.destination}, ${formatClock(listing.departureTime)}, ${formatJourneyDate(listing.departureDate)}, ${offer ? 'Offer' : 'Looking'}, ${seats}, ${offer ? formatMoney(fare) : 'fare not set'}`}
+            accessibilityLabel={rowLabel}
             onPress={onPress}
             style={({ pressed }) => [pressed ? styles.pressed : null]}
           >
