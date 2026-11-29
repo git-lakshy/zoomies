@@ -45,7 +45,7 @@ alter table public.profiles
       char_length(profile_image) between 12 and 500
       and profile_image ~* '^https://[^[:space:]]+$'
     )
-  );
+  ) not valid;
 
 create table public.blocks (
   blocker_id uuid not null references public.profiles (id) on delete cascade,
@@ -258,7 +258,7 @@ create policy "Verified students can browse college listings"
       or (
         college_id = public.current_college_id()
         and status <> 'CANCELLED'
-        and not public.viewer_blocked( creator_id)
+        and not public.viewer_blocked(creator_id)
       )
     )
   );
@@ -349,7 +349,7 @@ create policy "Verified students mark interest"
         and l.creator_id <> auth.uid()
         and l.college_id = public.current_college_id()
         and l.status <> 'CANCELLED'
-        and not public.viewer_blocked( l.creator_id)
+        and not public.viewer_blocked(l.creator_id)
     )
   );
 
@@ -363,7 +363,7 @@ create policy "Verified students read comments"
   to authenticated
   using (
     public.is_verified_student()
-    and not public.viewer_blocked( author_id)
+    and not public.viewer_blocked(author_id)
     and exists (
       select 1
       from public.travel_listings l
@@ -384,7 +384,7 @@ create policy "Verified students write comments"
       where l.id = listing_id
         and l.college_id = public.current_college_id()
         and l.status <> 'CANCELLED'
-        and not public.viewer_blocked( l.creator_id)
+        and not public.viewer_blocked(l.creator_id)
     )
     and public.comment_parent_ok(parent_id, listing_id)
   );
@@ -493,7 +493,7 @@ where
     public.is_verified_student()
     and p.college_id is not null
     and p.college_id = public.current_college_id()
-    and not public.viewer_blocked( p.id)
+    and not public.viewer_blocked(p.id)
   );
 
 create view public.blocked_names as

@@ -416,6 +416,8 @@ begin
 end;
 $$;
 
+drop function if exists public.search_listings(text, text, date, int, text, int, text, numeric, int);
+
 create or replace function public.search_listings(
   p_origin text,
   p_destination text,
@@ -425,7 +427,8 @@ create or replace function public.search_listings(
   p_travellers int,
   p_transport text,
   p_max_budget numeric,
-  p_limit int default 40
+  p_limit int default 40,
+  p_offset int default 0
 )
 returns setof jsonb
 language plpgsql
@@ -465,6 +468,7 @@ begin
     and (l.departure_date + l.departure_time) >= now() - interval '2 hours'
     and coalesce((matched.bits->>'ok')::boolean, false)
   order by (matched.bits->>'score')::int desc, l.departure_date, l.departure_time, l.id
+  offset least(greatest(coalesce(p_offset, 0), 0), 500)
   limit least(greatest(coalesce(p_limit, 40), 1), 50);
 end;
 $$;
@@ -560,13 +564,17 @@ begin
 end;
 $$;
 
+drop function if exists public.browse_listings(text, text, text, int, timestamptz, int);
+
 create or replace function public.browse_listings(
   p_sort text,
   p_type text,
   p_query text,
   p_limit int default 20,
   p_before timestamptz default null,
-  p_offset int default 0
+  p_offset int default 0,
+  p_hot numeric default null,
+  p_before_id uuid default null
 )
 returns setof jsonb
 language plpgsql
@@ -605,15 +613,46 @@ begin
       or public.place_match(needle, l.destination_label) <> 'none'
     )
     and (
-      p_before is null
-      or (sort_key = 'LEAVING' and (l.departure_date + l.departure_time) > p_before)
-      or (sort_key <> 'LEAVING' and l.created_at < p_before)
+      sort_key not in ('NEW', 'LEAVING')
+      or p_before is null
+      or (
+        sort_key = 'NEW'
+        and (
+          l.created_at < p_before
+          or (l.created_at = p_before and p_before_id is not null and l.id < p_before_id)
+        )
+      )
+      or (
+        sort_key = 'LEAVING'
+        and (
+          (l.departure_date + l.departure_time) > p_before
+          or (
+            (l.departure_date + l.departure_time) = p_before
+            and p_before_id is not null
+            and l.id > p_before_id
+          )
+        )
+      )
+    )
+    and (
+      sort_key in ('NEW', 'LEAVING')
+      or p_hot is null
+      or public.hot_score(ic.n, cc.n, l.created_at) < p_hot
+      or (
+        public.hot_score(ic.n, cc.n, l.created_at) = p_hot
+        and (
+          p_before is null
+          or l.created_at < p_before
+          or (l.created_at = p_before and p_before_id is not null and l.id < p_before_id)
+        )
+      )
     )
   order by
     case when sort_key = 'NEW' then l.created_at end desc nulls last,
     case when sort_key = 'LEAVING' then (l.departure_date + l.departure_time) end asc nulls last,
     case when sort_key not in ('NEW', 'LEAVING') then public.hot_score(ic.n, cc.n, l.created_at) end desc nulls last,
-    l.created_at desc
+    l.created_at desc,
+    l.id desc
   offset least(greatest(coalesce(p_offset, 0), 0), 500)
   limit least(greatest(coalesce(p_limit, 20), 1), 50);
 end;
