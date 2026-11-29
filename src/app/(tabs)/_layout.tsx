@@ -1,14 +1,15 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Redirect, Tabs, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue } from 'react-native-reanimated';
 
 import { bumpSpringTo } from '@/components/motion/spring';
 
 import { useAuth } from '@/components/auth/auth-provider';
 import { LoadingState } from '@/components/ui';
-import { colors, fonts } from '@/constants/theme';
+import { colors, layout, spacing, typography } from '@/constants/theme';
 import { unreadMessageCount } from '@/data/mock';
 import { subscribeNotifications, subscribeUnreadRefresh, unreadCounts } from '@/lib/rides';
 
@@ -39,7 +40,11 @@ function TabIcon({
 
 export default function TabsLayout() {
   const { session, profile, isProfileLoading } = useAuth();
+  const insets = useSafeAreaInsets();
+  const { fontScale } = useWindowDimensions();
   const [messages, setMessages] = useState(0);
+  const bottom = Math.max(insets.bottom, spacing[2]);
+  const bar = Math.round((spacing[6] + spacing[5]) * Math.max(fontScale, 1) + bottom);
 
   useEffect(() => {
     if (!session || !profile) return;
@@ -90,7 +95,8 @@ export default function TabsLayout() {
         tabBarActiveTintColor: colors.accent,
         tabBarInactiveTintColor: colors.textMuted,
         tabBarHideOnKeyboard: true,
-        tabBarStyle: styles.tabBar,
+        tabBarShowLabel: true,
+        tabBarStyle: [styles.tabBar, { height: bar, paddingBottom: bottom }],
         tabBarLabelStyle: styles.label,
         tabBarItemStyle: styles.item,
       }}
@@ -122,7 +128,7 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="my-rides"
         options={{
-          title: 'My Rides',
+          title: 'Rides',
           tabBarIcon: ({ focused }) => (
             <TabIcon
               name={focused ? 'car-sport' : 'car-sport-outline'}
@@ -190,20 +196,21 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderTopColor: colors.border,
     borderTopWidth: StyleSheet.hairlineWidth,
-    paddingTop: 6,
+    paddingTop: spacing[1],
   },
   label: {
-    fontFamily: fonts.semibold,
-    fontSize: 10.5,
-    lineHeight: 14,
+    fontFamily: typography.caption.fontFamily,
+    fontSize: typography.caption.fontSize,
+    lineHeight: typography.caption.lineHeight,
   },
   item: {
-    paddingBottom: 2,
+    minHeight: layout.minTouchTarget,
+    paddingBottom: spacing[1],
   },
   badge: {
     backgroundColor: colors.accent,
     color: colors.textInverse,
-    fontFamily: fonts.bold,
-    fontSize: 10,
+    fontFamily: typography.label.fontFamily,
+    fontSize: typography.caption.fontSize,
   },
 });
