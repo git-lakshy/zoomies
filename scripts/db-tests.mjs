@@ -2,6 +2,24 @@ import fs from 'node:fs';
 import pg from 'pg';
 
 const url = process.env.DATABASE_URL ?? 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
+
+function hostOf(value) {
+  try {
+    return new URL(value).hostname.replace(/^\[|\]$/g, '').toLowerCase();
+  } catch {
+    return '';
+  }
+}
+
+const databaseHost = hostOf(url);
+if (
+  (databaseHost !== 'localhost' && databaseHost !== '127.0.0.1' && databaseHost !== '::1') ||
+  /supabase\.co|wvcocqtfwdsljxclutjd/i.test(url)
+) {
+  console.error('db tests refused: DATABASE_URL is not a local database');
+  process.exit(1);
+}
+
 const collegeId = '00000000-0000-4000-f000-0000000000c0';
 const ids = {
   host: '00000000-0000-4000-f000-000000000001',
@@ -451,75 +469,91 @@ check(
 );
 check('the hot cursor walks score order', nextHot.rows[0]?.id && nextHot.rows[0].id !== hotId, nextHot.rows[0]?.id);
 
-const migrationFile = fs.readFileSync(
-  new URL('../supabase/migrations/0002_board_schema.sql', import.meta.url),
-  'utf8',
-);
-const backfillAt = migrationFile.indexOf('set total_seats = seats_available');
-const constraintAt = migrationFile.indexOf('add constraint offer_requires_seats');
-check('0002 backfills seats before the constraint', backfillAt > 0 && backfillAt < constraintAt);
-
-const probeListing = await publish(ids.host, 'Existing offer');
-const probe = new pg.Client({ connectionString: url });
-await probe.connect();
-await probe.query('begin');
-await probe.query('set search_path to public, extensions');
-await probe.query('alter table public.travel_listings drop constraint offer_requires_seats');
-await probe.query('update public.travel_listings set total_seats = null where id = $1', [probeListing]);
-let constraintRejected = false;
+const probeName = 'zoomies_mig_probe';
+const probeUrl = new URL(url);
+probeUrl.pathname = `/${probeName}`;
+await admin(`drop database if exists ${probeName} with (force)`);
+await admin(`create database ${probeName} template template0`);
+const probe = new pg.Client({ connectionString: probeUrl.toString() });
+let probeOpen = false;
 try {
+  await probe.connect();
+  probeOpen = true;
+  const roles = await admin(`select rolname from pg_roles where rolname in ('anon', 'authenticated')`);
+  const present = new Set(roles.rows.map((row) => row.rolname));
+  if (!present.has('anon')) await admin('create role anon nologin');
+  if (!present.has('authenticated')) await admin('create role authenticated nologin');
   await probe.query(`
-    do $$
-    begin
-      alter table public.travel_listings
-        add constraint offer_requires_seats check (
-          listing_type <> 'OFFER'
-          or (
-            total_seats is not null
-            and seats_available is not null
-            and seats_available between 0 and total_seats
-            and traveller_count is null
-            and budget is null
-            and transport_type <> 'EITHER'
-          )
-        );
-      raise exception 'constraint allowed a null total';
-    exception
-      when check_violation then
-        null;
-    end $$;
+    create schema auth;
+    create table auth.users (
+      id uuid primary key,
+      email text,
+      email_confirmed_at timestamptz,
+      raw_user_meta_data jsonb
+    );
+    create function auth.uid() returns uuid language sql stable as $$ select null::uuid $$;
   `);
-  constraintRejected = true;
+  await probe.query(
+    fs.readFileSync(new URL('../supabase/migrations/0001_core_schema.sql', import.meta.url), 'utf8'),
+  );
+  await probe.query(`
+    insert into public.colleges (id, name, city, email_domains)
+    values (
+      '00000000-0000-4000-e000-0000000000c0',
+      'Migration Probe',
+      'Probe',
+      array['students.zoomies.test']
+    );
+    insert into auth.users (id, email, email_confirmed_at, raw_user_meta_data)
+    values (
+      '00000000-0000-4000-e000-000000000001',
+      'probe@students.zoomies.test',
+      now(),
+      jsonb_build_object(
+        'full_name', 'Probe',
+        'college_id', '00000000-0000-4000-e000-0000000000c0'
+      )
+    );
+    insert into public.travel_listings (
+      creator_id, college_id, listing_type, transport_type,
+      origin_label, destination_label, departure_date, departure_time,
+      seats_available, expected_contribution
+    ) values (
+      '00000000-0000-4000-e000-000000000001',
+      '00000000-0000-4000-e000-0000000000c0',
+      'OFFER', 'PERSONAL_VEHICLE',
+      'DSCE', 'Airport', current_date + 1, '09:00',
+      3, 200
+    );
+  `);
+  await probe.query(
+    fs.readFileSync(new URL('../supabase/migrations/0002_board_schema.sql', import.meta.url), 'utf8'),
+  );
+  const repaired = await probe.query(
+    `select total_seats from public.travel_listings where listing_type = 'OFFER'`,
+  );
+  const constraint = await probe.query(
+    `select pg_get_constraintdef(oid) as def
+     from pg_constraint
+     where conname = 'offer_requires_seats'`,
+  );
+  check(
+    '0002 backfills an existing offer',
+    repaired.rows.length === 1 && Number(repaired.rows[0].total_seats) === 3,
+    String(repaired.rows[0]?.total_seats),
+  );
+  check(
+    '0002 installs the seat constraint from the migration file',
+    /total_seats is not null/i.test(constraint.rows[0]?.def ?? ''),
+  );
 } catch (error) {
   failures.push(
-    `the seat constraint rejects an existing offer with no total: ${error instanceof Error ? error.message : error}`,
+    `0002 applies on an existing offer: ${error instanceof Error ? error.message : error}`,
   );
+} finally {
+  if (probeOpen) await probe.end();
+  await admin(`drop database if exists ${probeName} with (force)`);
 }
-if (constraintRejected) console.log('ok the seat constraint rejects an existing offer with no total');
-await probe.query(
-  `update public.travel_listings set total_seats = seats_available
-   where listing_type = 'OFFER' and total_seats is null`,
-);
-await probe.query(`
-  alter table public.travel_listings
-    add constraint offer_requires_seats check (
-      listing_type <> 'OFFER'
-      or (
-        total_seats is not null
-        and seats_available is not null
-        and seats_available between 0 and total_seats
-        and traveller_count is null
-        and budget is null
-        and transport_type <> 'EITHER'
-      )
-    )
-`);
-const repaired = await probe.query('select total_seats from public.travel_listings where id = $1', [
-  probeListing,
-]);
-await probe.query('rollback');
-await probe.end();
-check('backfill then add constraint keeps the existing offer', Number(repaired.rows[0].total_seats) > 0);
 
 if (failures.length > 0) {
   console.error(failures.map((item) => `FAIL ${item}`).join('\n'));
