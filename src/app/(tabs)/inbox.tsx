@@ -83,6 +83,10 @@ export default function InboxScreen() {
                 <Text variant="label" numberOfLines={1}>
                   {thread.origin} → {thread.destination}
                 </Text>
+                <Text variant="caption" color="muted" numberOfLines={1}>
+                  {thread.otherName ?? 'Ride chat'}
+                  {thread.isSuggestion ? ' · not booked' : ''}
+                </Text>
                 <Text variant="bodySm" color="secondary" numberOfLines={1}>
                   {thread.lastBody ?? 'No messages yet'}
                 </Text>
