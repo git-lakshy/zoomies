@@ -5,7 +5,7 @@ import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue } from 're
 import { Enter } from '@/components/motion/enter';
 import { bumpSpringTo } from '@/components/motion/spring';
 import { Text } from '@/components/ui';
-import { colors, radius, spacing } from '@/constants/theme';
+import { colors, layout, radius, spacing } from '@/constants/theme';
 import { formatClock, formatJourneyDate, formatMoney } from '@/lib/format';
 import { bump } from '@/lib/haptics';
 import type { TravelListing } from '@/types/domain';
@@ -64,40 +64,40 @@ export function RideRow({
         <View style={styles.body}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={`${listing.origin} to ${listing.destination}`}
+            accessibilityLabel={`${listing.origin} to ${listing.destination}, ${formatClock(listing.departureTime)}, ${formatJourneyDate(listing.departureDate)}, ${offer ? 'Offer' : 'Looking'}, ${seats}, ${offer ? formatMoney(fare) : 'fare not set'}`}
             onPress={onPress}
             style={({ pressed }) => [pressed ? styles.pressed : null]}
           >
-          <View style={styles.routeRow}>
-            <View style={styles.route}>
-              <Text variant="routeSm" numberOfLines={1}>
-                {listing.origin}
+            <View style={styles.routeRow}>
+              <View style={styles.route}>
+                <Text variant="routeSm" numberOfLines={1}>
+                  {listing.origin}
+                </Text>
+                <Text variant="routeSm" color="secondary" numberOfLines={1}>
+                  {listing.destination}
+                </Text>
+              </View>
+              <View style={styles.when}>
+                <Text variant="meta">{formatClock(listing.departureTime)}</Text>
+                <Text variant="caption" color="muted">
+                  {formatJourneyDate(listing.departureDate)}
+                </Text>
+              </View>
+            </View>
+            <View style={styles.metaRow}>
+              <Text variant="overline" color={offer ? 'success' : 'secondary'}>
+                {offer ? 'Offer' : 'Looking'}
               </Text>
-              <Text variant="routeSm" color="secondary" numberOfLines={1}>
-                {listing.destination}
+              <Text variant="caption" color="secondary">
+                {seats}
+                {detail ? ` · ${detail}` : ''}
+                {score != null ? ` · ${score}%` : ''}
+                {!offer ? ' · Not a confirmed ride' : ''}
+              </Text>
+              <Text variant="meta" color={offer ? 'success' : 'muted'} style={styles.fare}>
+                {offer ? formatMoney(fare) : '~'}
               </Text>
             </View>
-            <View style={styles.when}>
-              <Text variant="meta">{formatClock(listing.departureTime)}</Text>
-              <Text variant="caption" color="muted">
-                {formatJourneyDate(listing.departureDate)}
-              </Text>
-            </View>
-          </View>
-          <View style={styles.metaRow}>
-            <Text variant="overline" color={offer ? 'success' : 'secondary'}>
-              {offer ? 'Offer' : 'Looking'}
-            </Text>
-            <Text variant="caption" color="secondary">
-              {seats}
-              {detail ? ` · ${detail}` : ''}
-              {score != null ? ` · ${score}%` : ''}
-              {!offer ? ' · Not a confirmed ride' : ''}
-            </Text>
-            <Text variant="meta" color={offer ? 'success' : 'muted'} style={styles.fare}>
-              {offer ? formatMoney(fare) : '~'}
-            </Text>
-          </View>
           </Pressable>
           {who || onInterest || comments != null ? (
             <View style={styles.footer}>
@@ -108,6 +108,7 @@ export function RideRow({
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel={`${interest ?? 0} interested`}
+                  accessibilityState={{ selected: Boolean(interested) }}
                   hitSlop={spacing[1]}
                   onPress={() => {
                     bump();
@@ -192,6 +193,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing[1],
-    minHeight: spacing[8],
+    minHeight: layout.minTouchTarget,
   },
 });
