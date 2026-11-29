@@ -14,10 +14,10 @@ import { browseRides, toggleInterest } from '@/lib/rides';
 import type { FeedSort } from '@/types/domain';
 import type { ListingRecord } from '@/lib/map';
 
-const SORTS: { value: FeedSort; label: string; short: string }[] = [
-  { value: 'HOT', label: 'Hot', short: 'Hot' },
-  { value: 'NEW', label: 'New', short: 'New' },
-  { value: 'LEAVING', label: 'Leaving soon', short: 'Soon' },
+const SORTS: { value: FeedSort; label: string }[] = [
+  { value: 'HOT', label: 'Hot' },
+  { value: 'NEW', label: 'New' },
+  { value: 'LEAVING', label: 'Leaving soon' },
 ];
 
 const TYPES = ['ALL', 'OFFER', 'LOOKING'] as const;
@@ -92,7 +92,7 @@ export default function ExploreScreen() {
       </Text>
       <Text variant="h2">Leaving campus</Text>
       <SearchInput value={query} onChangeText={setQuery} placeholder="Airport, Majestic, Mysuru" />
-      <PlaceSuggestions query={query} onPick={setQuery} />
+      <PlaceSuggestions query={query} onPick={setQuery} bleed />
 
       <View style={styles.controls}>
         <View style={styles.segment} accessibilityRole="tablist">
@@ -121,7 +121,9 @@ export default function ExploreScreen() {
           onPress={() => setSortOpen((open) => !open)}
           style={styles.sort}
         >
-          <Text variant="label">{SORTS.find((item) => item.value === sort)?.short}</Text>
+          <Text variant="label" numberOfLines={1}>
+            {SORTS.find((item) => item.value === sort)?.label}
+          </Text>
           <Ionicons name={sortOpen ? 'chevron-up' : 'chevron-down'} size={16} color={colors.text} />
         </Pressable>
       </View>
@@ -245,7 +247,7 @@ const styles = StyleSheet.create({
   },
   segmentItem: {
     flex: 1,
-    minHeight: spacing[12],
+    minHeight: spacing[10],
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: spacing[1],
@@ -254,8 +256,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.accent,
   },
   sort: {
-    minHeight: spacing[12],
-    minWidth: spacing[12],
+    minHeight: spacing[10],
+    maxWidth: spacing[16] + spacing[12],
     paddingHorizontal: spacing[3],
     flexDirection: 'row',
     alignItems: 'center',
