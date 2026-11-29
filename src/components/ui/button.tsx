@@ -15,8 +15,8 @@ import { tap } from '@/lib/haptics';
 
 import { Text } from './text';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
-export type ButtonSize = 'sm' | 'md' | 'lg';
+export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'ink';
+export type ButtonSize = 'compact' | 'sm' | 'md' | 'lg';
 
 export interface ButtonProps {
   label: string;
@@ -31,14 +31,21 @@ export interface ButtonProps {
   style?: StyleProp<ViewStyle>;
   accessibilityLabel?: string;
   testID?: string;
+  hitSlop?: number;
 }
 
 const heights: Record<ButtonSize, number> = {
+  compact: spacing[8] + spacing[1],
   sm: layout.minTouchTarget,
   md: spacing[12],
   lg: spacing[12] + spacing[2],
 };
-const horizontalPadding: Record<ButtonSize, number> = { sm: 16, md: 20, lg: 24 };
+const horizontalPadding: Record<ButtonSize, number> = {
+  compact: spacing[3],
+  sm: spacing[4],
+  md: spacing[5],
+  lg: spacing[6],
+};
 
 const variantStyles: Record<
   ButtonVariant,
@@ -68,6 +75,12 @@ const variantStyles: Record<
     border: colors.danger,
     text: colors.danger,
   },
+  ink: {
+    background: colors.text,
+    pressed: colors.textSecondary,
+    border: colors.text,
+    text: colors.textInverse,
+  },
 };
 
 export function Button({
@@ -83,10 +96,11 @@ export function Button({
   style,
   accessibilityLabel,
   testID,
+  hitSlop,
 }: ButtonProps) {
   const palette = variantStyles[variant];
   const isInactive = disabled || loading;
-  const labelStyle = size === 'sm' ? typography.label : typography.bodyStrong;
+  const labelStyle = size === 'md' || size === 'lg' ? typography.bodyStrong : typography.label;
   const reduced = useReducedMotion();
   const scale = useSharedValue(1);
   const animated = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
@@ -114,8 +128,9 @@ export function Button({
                 onPress?.();
               }
         }
-        disabled={isInactive}
-        style={({ pressed }) => [
+      disabled={isInactive}
+      hitSlop={hitSlop}
+      style={({ pressed }) => [
           styles.base,
           {
             minHeight: heights[size],
