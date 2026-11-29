@@ -7,7 +7,7 @@ import { useAuth } from '@/components/auth/auth-provider';
 import { Screen } from '@/components/layout/screen';
 import { PlaceSuggestions } from '@/components/listing/place-suggestions';
 import { Button, Input, OptionGroup, QuantityStepper, ScreenHeader, Text } from '@/components/ui';
-import { spacing } from '@/constants/theme';
+import { colors, radius, spacing } from '@/constants/theme';
 import { dateOnlyFromOffset, formatFullDate } from '@/lib/format';
 import { publishLooking, publishOffer } from '@/lib/rides';
 import {
@@ -35,7 +35,7 @@ export function PostWizard({ mode }: { mode: Mode }) {
   const offer = mode === 'offer';
   const steps = offer
     ? ['Route', 'When', 'Seats', 'Note', 'Review']
-    : ['Route', 'When', 'People', 'Review'];
+    : ['Route', 'When', 'People', 'Note', 'Review'];
   const [step, setStep] = useState(0);
   const [origin, setOrigin] = useState(
     typeof params.origin === 'string' && params.origin ? params.origin : 'DSCE Main Gate',
@@ -91,7 +91,7 @@ export function PostWizard({ mode }: { mode: Mode }) {
     if (step === 1) return errors.when;
     if (offer && step === 2) return errors.seats ?? errors.contribution;
     if (!offer && step === 2) return errors.travellers ?? errors.budget;
-    if (offer && step === 3) return errors.pickup ?? errors.notes;
+    if (step === 3) return errors.pickup ?? errors.notes;
     return firstError(errors);
   };
 
@@ -152,7 +152,7 @@ export function PostWizard({ mode }: { mode: Mode }) {
                       ? 'Post ride'
                       : 'Post request'
                     : 'Log in to post'
-                  : 'Next'
+                  : steps[step + 1] ?? 'Next'
               }
               loading={posting}
               onPress={goNext}
@@ -166,6 +166,14 @@ export function PostWizard({ mode }: { mode: Mode }) {
         title={offer ? 'Offer a ride' : 'Looking for a ride'}
         subtitle={`${steps[step]} · ${step + 1} of ${steps.length}`}
       />
+      <View style={styles.progress}>
+        {steps.map((name, index) => (
+          <View
+            key={name}
+            style={[styles.progressSegment, index <= step ? styles.progressOn : null]}
+          />
+        ))}
+      </View>
 
       <Animated.View
         key={step}
@@ -176,7 +184,18 @@ export function PostWizard({ mode }: { mode: Mode }) {
         {step === 0 ? (
           <>
             <Input label="From" value={origin} onChangeText={setOrigin} autoCapitalize="words" />
-            <PlaceSuggestions query={origin} onPick={setOrigin} />
+            <PlaceSuggestions query={origin} onPick={setOrigin} bleed />
+            <Button
+              label="Swap"
+              variant="secondary"
+              size="sm"
+              fullWidth={false}
+              onPress={() => {
+                const nextOrigin = destination;
+                setDestination(origin);
+                setOrigin(nextOrigin);
+              }}
+            />
             <Input
               label="To"
               value={destination}
@@ -184,7 +203,7 @@ export function PostWizard({ mode }: { mode: Mode }) {
               placeholder="Airport, Majestic, home"
               autoCapitalize="words"
             />
-            <PlaceSuggestions query={destination} onPick={setDestination} />
+            <PlaceSuggestions query={destination} onPick={setDestination} bleed aliases />
             <OptionGroup
               label="How"
               options={
@@ -258,16 +277,10 @@ export function PostWizard({ mode }: { mode: Mode }) {
               keyboardType="number-pad"
               hint="Optional. This is not a booked seat."
             />
-            <Input
-              label="Where to meet"
-              value={pickup}
-              onChangeText={setPickup}
-              placeholder="Main gate"
-            />
           </>
         ) : null}
 
-        {offer && step === 3 ? (
+        {step === 3 ? (
           <>
             <Input
               label="Pickup"
@@ -319,6 +332,20 @@ const styles = StyleSheet.create({
   content: {
     paddingTop: spacing[2],
     paddingBottom: spacing[8],
+  },
+  progress: {
+    flexDirection: 'row',
+    gap: spacing[1],
+    marginTop: spacing[3],
+  },
+  progressSegment: {
+    flex: 1,
+    height: spacing[1],
+    borderRadius: radius.full,
+    backgroundColor: colors.border,
+  },
+  progressOn: {
+    backgroundColor: colors.text,
   },
   page: {
     gap: spacing[4],
