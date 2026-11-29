@@ -1,5 +1,6 @@
-import type { ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import {
+  ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
   RefreshControl,
@@ -10,7 +11,7 @@ import {
 } from 'react-native';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 
-import { colors, layout } from '@/constants/theme';
+import { colors, layout, spacing } from '@/constants/theme';
 
 export interface ScreenProps {
   children: ReactNode;
@@ -43,6 +44,12 @@ export function Screen({
   refreshing = false,
   onRefresh,
 }: ScreenProps) {
+  const atTop = useRef(true);
+  const startY = useRef<number | null>(null);
+  const pulled = useRef(0);
+  const [pull, setPull] = useState(0);
+  const webRefresh = Platform.OS === 'web' && onRefresh != null;
+
   const body = scroll ? (
     <ScrollView
       contentContainerStyle={[
@@ -53,8 +60,30 @@ export function Screen({
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
       showsVerticalScrollIndicator={false}
+      scrollEventThrottle={16}
+      onScroll={(event) => {
+        atTop.current = event.nativeEvent.contentOffset.y <= 0;
+      }}
+      onTouchStart={(event) => {
+        if (!webRefresh || !atTop.current) return;
+        startY.current = event.nativeEvent.touches[0]?.pageY ?? null;
+      }}
+      onTouchMove={(event) => {
+        if (!webRefresh || startY.current == null || !atTop.current) return;
+        const y = event.nativeEvent.touches[0]?.pageY;
+        if (y == null) return;
+        const next = Math.max(0, Math.min(72, y - startY.current));
+        pulled.current = next;
+        setPull(next);
+      }}
+      onTouchEnd={() => {
+        if (webRefresh && pulled.current > 56) onRefresh();
+        startY.current = null;
+        pulled.current = 0;
+        setPull(0);
+      }}
       refreshControl={
-        onRefresh ? (
+        onRefresh && !webRefresh ? (
           <RefreshControl
             refreshing={refreshing}
             onRefresh={onRefresh}
@@ -64,6 +93,9 @@ export function Screen({
         ) : undefined
       }
     >
+      {webRefresh && (pull > 8 || refreshing) ? (
+        <ActivityIndicator color={colors.accent} style={{ height: Math.max(pull, refreshing ? 36 : 0) }} />
+      ) : null}
       {children}
     </ScrollView>
   ) : (
@@ -87,7 +119,16 @@ export function Screen({
       >
         {body}
         {footer ? (
-          <View style={[{ paddingHorizontal: layout.screenPadding, paddingTop: 12 }, footerStyle]}>
+          <View
+            style={[
+              {
+                paddingHorizontal: layout.screenPadding,
+                paddingTop: spacing[3],
+                paddingBottom: spacing[4],
+              },
+              footerStyle,
+            ]}
+          >
             {footer}
           </View>
         ) : null}

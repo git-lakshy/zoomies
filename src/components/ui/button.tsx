@@ -88,7 +88,7 @@ export function Button({
   const animated = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
 
   return (
-    <Animated.View style={[animated, { alignSelf: fullWidth ? 'stretch' : 'flex-start' }]}>
+    <Animated.View style={[animated, fullWidth ? styles.stretch : styles.hug, style]}>
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
@@ -113,6 +113,7 @@ export function Button({
       disabled={isInactive}
       style={({ pressed }) => [
         styles.base,
+        fullWidth ? styles.fill : null,
         {
           height: heights[size],
           paddingHorizontal: horizontalPadding[size],
@@ -120,7 +121,6 @@ export function Button({
           borderColor: palette.border,
           opacity: disabled && !loading ? opacity.disabled : 1,
         },
-        style,
       ]}
     >
       {loading ? (
@@ -140,6 +140,15 @@ export function Button({
 }
 
 const styles = StyleSheet.create({
+  stretch: {
+    alignSelf: 'stretch',
+  },
+  hug: {
+    alignSelf: 'flex-start',
+  },
+  fill: {
+    alignSelf: 'stretch',
+  },
   base: {
     flexDirection: 'row',
     alignItems: 'center',
