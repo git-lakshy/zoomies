@@ -23,7 +23,7 @@ export default function Index() {
     return <LoadingState fill label="Checking your student profile…" />;
   }
 
-  if (profile?.verification_status !== 'VERIFIED') {
+  if (profile?.verificationStatus !== 'VERIFIED') {
     return <Redirect href="/(auth)/pending-verification" />;
   }
 

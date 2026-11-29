@@ -711,7 +711,7 @@ Offer/Looking wizards and Batches C–F are still placeholders.
 
 ### 4.6 Bugs and issues fixed during Phase 1
 
-1. **Template auto-created a Git repo** → deleted (no git allowed).
+1. **Template auto-created a Git repo** during the first setup. The project is a normal git repository.
 2. **`@expo/vector-icons` not a direct dependency in SDK 58** → installed via
    `npx expo install`.
 3. **ESLint could not resolve packages** → added

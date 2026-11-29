@@ -18,7 +18,6 @@ import {
 } from '@/components/ui';
 import { APP } from '@/constants/config';
 import { colors, spacing } from '@/constants/theme';
-import { MOCK_NOTICE } from '@/data/mock';
 import { dateOnlyFromOffset, formatFullDate, formatJourneyDate } from '@/lib/format';
 import {
   TIME_WINDOW_OPTIONS,
@@ -37,14 +36,14 @@ const TIME_WINDOW_ICONS: Record<TimeWindow, IconName> = {
   NIGHT: 'moon-outline',
 };
 
-const timeWindowOptions: OptionGroupOption<TimeWindow>[] = TIME_WINDOW_OPTIONS.map(
-  (option) => ({ ...option, icon: TIME_WINDOW_ICONS[option.value] }),
-);
+const timeWindowOptions: OptionGroupOption<TimeWindow>[] = TIME_WINDOW_OPTIONS.map((option) => ({
+  ...option,
+  icon: TIME_WINDOW_ICONS[option.value],
+}));
 
 const dateOptions: OptionGroupOption<string>[] = Array.from({ length: 7 }, (_, index) => {
   const value = dateOnlyFromOffset(index);
-  const label =
-    index === 0 ? 'Today' : index === 1 ? 'Tomorrow' : formatJourneyDate(value);
+  const label = index === 0 ? 'Today' : index === 1 ? 'Tomorrow' : formatJourneyDate(value);
   return { value, label };
 });
 
@@ -171,8 +170,8 @@ export function SearchForm({ onSearch }: SearchFormProps) {
 
       <View style={styles.page}>
         <Text variant="bodySm" color="secondary">
-          Search rides with spare seats, students heading the same way, or potential
-          shared-cab groups.
+          Search rides with spare seats, students heading the same way, or potential shared-cab
+          groups.
         </Text>
 
         <Card>
@@ -279,10 +278,6 @@ export function SearchForm({ onSearch }: SearchFormProps) {
             hint="Leave blank for any amount. Zoomies processes no payments."
           />
         </Card>
-
-        <Text variant="caption" color="muted" align="center" style={styles.notice}>
-          {MOCK_NOTICE}
-        </Text>
       </View>
     </Screen>
   );

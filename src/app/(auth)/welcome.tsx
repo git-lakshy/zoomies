@@ -19,8 +19,8 @@ export default function WelcomeScreen() {
         <Text style={styles.wordmark}>{APP.name}</Text>
         <Text style={styles.tagline}>{APP.tagline}</Text>
         <Text variant="body" color="secondary" style={styles.blurb}>
-          Airport, Majestic, Electronic City, the overnight bus home. Post the seat you have, or
-          say you need one. The host picks who sits. You split the fare yourselves.
+          Airport, Majestic, Electronic City, the overnight bus home. Post the seat you have, or say
+          you need one. The host picks who sits. You split the fare yourselves.
         </Text>
       </View>
 

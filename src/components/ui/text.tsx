@@ -5,13 +5,7 @@ import { colors, fonts, typography } from '@/constants/theme';
 export type TextVariant = keyof typeof typography;
 
 export type TextColor =
-  | 'primary'
-  | 'secondary'
-  | 'muted'
-  | 'accent'
-  | 'danger'
-  | 'success'
-  | 'inverse';
+  'primary' | 'secondary' | 'muted' | 'accent' | 'danger' | 'success' | 'inverse';
 
 const colorMap: Record<TextColor, string> = {
   primary: colors.text,

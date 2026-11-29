@@ -64,10 +64,7 @@ export function Screen({
   );
 
   return (
-    <SafeAreaView
-      edges={edges}
-      style={[{ flex: 1, backgroundColor: colors.background }, style]}
-    >
+    <SafeAreaView edges={edges} style={[{ flex: 1, backgroundColor: colors.background }, style]}>
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
@@ -75,12 +72,7 @@ export function Screen({
       >
         {body}
         {footer ? (
-          <View
-            style={[
-              { paddingHorizontal: layout.screenPadding, paddingTop: 12 },
-              footerStyle,
-            ]}
-          >
+          <View style={[{ paddingHorizontal: layout.screenPadding, paddingTop: 12 }, footerStyle]}>
             {footer}
           </View>
         ) : null}

@@ -67,9 +67,7 @@ export function Logo({
           {APP.name}
         </RNText>
       ) : null}
-      {showTagline ? (
-        <RNText style={styles.tagline}>{APP.tagline}</RNText>
-      ) : null}
+      {showTagline ? <RNText style={styles.tagline}>{APP.tagline}</RNText> : null}
     </View>
   );
 }

@@ -13,13 +13,7 @@ export interface ToggleRowProps {
 }
 
 /** Labelled switch row with a supporting line. Used for flexible dates. */
-export function ToggleRow({
-  label,
-  description,
-  value,
-  onValueChange,
-  style,
-}: ToggleRowProps) {
+export function ToggleRow({ label, description, value, onValueChange, style }: ToggleRowProps) {
   return (
     <View style={[styles.container, style]}>
       <View style={styles.copy}>

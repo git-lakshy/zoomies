@@ -10,14 +10,14 @@ Zoomies coordinates journeys. It is not a taxi operator and does not process pay
 
 ## Stack
 
-| Layer | Technology |
-|---|---|
-| Mobile | React Native 0.88 · Expo SDK 58 · TypeScript (strict) |
-| Navigation | Expo Router (typed routes) |
-| Backend | Supabase (Postgres, Auth, RLS, Realtime, Storage) — live for auth |
-| Email | Resend SMTP via Supabase Auth (confirmation links) |
-| Notifications | In-app first; Expo push in a dev build (Phase 5) |
-| Maps | Google Maps Platform — P1 |
+| Layer         | Technology                                            |
+| ------------- | ----------------------------------------------------- |
+| Mobile        | React Native 0.88 · Expo SDK 58 · TypeScript (strict) |
+| Navigation    | Expo Router (typed routes)                            |
+| Backend       | Supabase (Postgres, Auth, RLS, Realtime)              |
+| Email         | Resend SMTP via Supabase Auth (confirmation links)    |
+| Notifications | In-app first; Expo push in a dev build (Phase 5)      |
+| Maps          | Google Maps Platform — P1                             |
 
 ## Commands
 
@@ -58,28 +58,29 @@ Path alias: `@/*` → `src/*`.
 
 ## Design tokens
 
-Navy + orange, defined once in `src/constants/theme.ts`:
+Warm paper and a stamp red, defined in `src/constants/theme.ts`. The direction is in `docs/design.md`.
 
-| Token | Value |
-|---|---|
-| background | `#101827` |
-| surface | `#172235` |
-| border | `#2A374B` |
-| accent | `#F5A623` |
-| text | `#FFFFFF` |
-| textSecondary | `#AAB4C3` |
+| Token      | Value     |
+| ---------- | --------- |
+| background | `#F3EEE6` |
+| surface    | `#FFFCF8` |
+| border     | `#E0D5C6` |
+| accent     | `#D23B2A` |
+| text       | `#1C1612` |
+| offer      | `#1F7A4D` |
+| looking    | `#24557A` |
 
-Type: Plus Jakarta Sans (400–800). Spacing: 4pt scale. Radii: 6–999.
+Type: Newsreader for titles, IBM Plex Sans for UI, IBM Plex Mono for times and fares.
 
 ## Phase status
 
 - [x] **Phase 0** — product, architecture and screen plan approved
 - [x] **Phase 1** — foundation, theme, UI kit, welcome screen, Android verification
-- [ ] Phase 2 — all screens with mock data (Batches A and B done; C–F remain)
-- [x] **Phase 3** — Supabase schema, RLS, auth and persistence (auth verified end-to-end; RPCs land in Phase 4)
-- [ ] Phase 4 — matching, requests, atomic seat allocation
-- [ ] Phase 5 — messaging, notifications, push dev build
-- [ ] Phase 6 — safety, security and concurrency testing
+- [x] **Phase 2** — screens. Signed-out preview uses `src/data/mock.ts`. Signed-in screens read the database.
+- [x] **Phase 3** — Supabase schema, RLS, auth
+- [x] **Phase 4** — search, requests, seat allocation
+- [x] **Phase 5** — messaging and in-app notifications. Expo push is not in this build.
+- [x] **Phase 6** — report, block, RLS and seat-race tests
 - [ ] Phase 7 — release preparation
 - [ ] Phase 8 — iOS readiness
 
@@ -92,8 +93,25 @@ Type: Plus Jakarta Sans (400–800). Spacing: 4pt scale. Radii: 6–999.
 - Only a profile with `verification_status = 'VERIFIED'` can reach the dashboard;
   unverified sessions are held on the pending screen.
 
+## Local development
+
+Requires Docker and the Supabase CLI.
+
+```bash
+supabase start
+npm run test:db
+```
+
+`supabase start` prints a local anon key. Put it in `.env.local` with the local API URL (`http://127.0.0.1:54321`). Do not point this app at the hosted project from a development checkout, and do not run `supabase db push` against it.
+
+`supabase/seed.dev.sql` loads invented DSCE students, listings, requests, chats and notifications. Every local account uses the password `campus-ride`. Examples:
+
+- `aanya.rao.dev@dsce.edu.in`
+- `kabir.menon.dev@dsce.edu.in`
+
+A development build can show a Dev login button when both `__DEV__` is true and `EXPO_PUBLIC_DEV_LOGIN=1`. Set `EXPO_PUBLIC_DEV_LOGIN_EMAIL` and `EXPO_PUBLIC_DEV_LOGIN_PASSWORD` in `.env.local`. That button is absent from production builds.
+
 ## Notes
 
-- No git repository is initialised in this project (by request).
 - Secrets go in `.env.local` (gitignored); see `.env.example`.
-- Launch college: Dayananda Sagar College of Engineering (`@dsce.edu.in`). College rules live in the database from Phase 3 so more colleges can be added without code changes.
+- Launch college: Dayananda Sagar College of Engineering (`@dsce.edu.in`). College rules live in the database so more colleges can be added without code changes.

@@ -1,7 +1,4 @@
-import {
-  IBMPlexMono_500Medium,
-  useFonts as useMonoFonts,
-} from '@expo-google-fonts/ibm-plex-mono';
+import { IBMPlexMono_500Medium, useFonts as useMonoFonts } from '@expo-google-fonts/ibm-plex-mono';
 import {
   IBMPlexSans_400Regular,
   IBMPlexSans_500Medium,

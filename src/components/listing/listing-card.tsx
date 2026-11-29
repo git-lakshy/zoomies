@@ -38,7 +38,7 @@ export function ListingCard({
   const typeMeta = listingTypeMeta[listing.listingType];
   const statusMeta = listingStatusMeta[listing.status];
   const isOffer = listing.listingType === 'OFFER';
-  const edgeColor = isOffer ? colors.accent : colors.info;
+  const edgeColor = isOffer ? colors.offer : colors.looking;
 
   const transportLabel = isOffer
     ? transportTypeMeta[listing.transportType].label
@@ -65,11 +65,7 @@ export function ListingCard({
             <Badge label={statusMeta.label} tone={statusMeta.tone} icon={statusMeta.icon} />
           ) : null}
           {!isOffer ? (
-            <Badge
-              label="Not a confirmed ride"
-              tone="warning"
-              icon="information-circle-outline"
-            />
+            <Badge label="Not a confirmed ride" tone="warning" icon="information-circle-outline" />
           ) : null}
         </View>
         {matchScore != null ? (
@@ -122,7 +118,10 @@ export function ListingCard({
                 {creator.fullName}
               </Text>
               <Text variant="caption" color="muted" numberOfLines={1}>
-                {[creator.year ? `${creator.year}${suffix(creator.year)} year` : null, creator.course]
+                {[
+                  creator.year ? `${creator.year}${suffix(creator.year)} year` : null,
+                  creator.course,
+                ]
                   .filter(Boolean)
                   .join(' · ')}
               </Text>

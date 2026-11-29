@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { useAuth } from '@/components/auth/auth-provider';
 import { Screen } from '@/components/layout/screen';
@@ -14,7 +14,7 @@ import {
   ScreenHeader,
   Text,
 } from '@/components/ui';
-import { spacing } from '@/constants/theme';
+import { colors, spacing } from '@/constants/theme';
 import { authErrorMessage } from '@/lib/auth';
 
 export default function ProfileScreen() {
@@ -25,10 +25,9 @@ export default function ProfileScreen() {
   const [signingOut, setSigningOut] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const displayName =
-    profile?.full_name ?? session?.user.email?.split('@')[0] ?? 'Student';
+  const displayName = profile?.fullName ?? session?.user.email?.split('@')[0] ?? 'Student';
   const email = profile?.email ?? session?.user.email ?? '';
-  const isVerified = profile?.verification_status === 'VERIFIED';
+  const isVerified = profile?.verificationStatus === 'VERIFIED';
 
   const handleSignOut = async () => {
     setSigningOut(true);
@@ -102,11 +101,36 @@ export default function ProfileScreen() {
         </Card>
       )}
 
-      <EmptyState
-        icon="person-circle-outline"
-        title="Profile settings arrive in Batch F"
-        message="Editing your photo, course, year, privacy controls and blocked users are not built yet."
-      />
+      {session ? (
+        <View style={styles.menu}>
+          {(
+            [
+              ['Edit profile', '/edit-profile'],
+              ['Privacy', '/privacy'],
+              ['Blocked students', '/blocked'],
+              ['Change password', '/change-password'],
+              ['Terms', '/legal/terms'],
+              ['Privacy policy', '/legal/privacy'],
+            ] as const
+          ).map(([label, href]) => (
+            <Pressable
+              key={href}
+              accessibilityRole="button"
+              onPress={() => router.push(href)}
+              style={({ pressed }) => [styles.menuRow, pressed ? { opacity: 0.6 } : null]}
+            >
+              <Text variant="body">{label}</Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : (
+        <EmptyState
+          title="Preview profile"
+          message="Log in to edit your name, course, and who can see them."
+          actionLabel="Log in"
+          onAction={() => router.push('/(auth)/login')}
+        />
+      )}
 
       <ConfirmDialog
         visible={confirmVisible}
@@ -147,5 +171,14 @@ const styles = StyleSheet.create({
   },
   demoCopy: {
     maxWidth: 340,
+  },
+  menu: {
+    marginTop: spacing[5],
+  },
+  menuRow: {
+    minHeight: 48,
+    justifyContent: 'center',
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border,
   },
 });

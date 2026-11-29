@@ -30,8 +30,8 @@ export function PhasePlaceholder({ title, phase, description }: PhasePlaceholder
           onAction={() => router.replace('/(auth)/welcome')}
         />
         <Text variant="caption" color="muted" align="center" style={styles.note}>
-          Phase 1 delivers the brand, design system and navigation shell. Screens are built in
-          Phase 2, then connected to Supabase in Phase 3.
+          Phase 1 delivers the brand, design system and navigation shell. Screens are built in Phase
+          2, then connected to Supabase in Phase 3.
         </Text>
       </View>
     </Screen>

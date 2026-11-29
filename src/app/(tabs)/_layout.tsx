@@ -1,26 +1,44 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Redirect, Tabs } from 'expo-router';
-import { StyleSheet } from 'react-native';
+import { useEffect, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 
 import { useAuth } from '@/components/auth/auth-provider';
 import { LoadingState } from '@/components/ui';
 import { colors, fonts } from '@/constants/theme';
 import { unreadMessageCount } from '@/data/mock';
+import { unreadCounts } from '@/lib/rides';
 
 export default function TabsLayout() {
   const { session, profile, isProfileLoading } = useAuth();
+  const [messages, setMessages] = useState(0);
+
+  useEffect(() => {
+    if (!session) return;
+    let live = true;
+    const pull = () => {
+      unreadCounts()
+        .then((counts) => {
+          if (live) setMessages(counts.messages);
+        })
+        .catch(() => undefined);
+    };
+    pull();
+    const timer = setInterval(pull, 20000);
+    return () => {
+      live = false;
+      clearInterval(timer);
+    };
+  }, [session]);
 
   // Demo mode (no session) stays available for design review. A real session
   // may only reach the dashboard once its profile is verified.
-  if (session && isProfileLoading) {
-    return <LoadingState fill label="Checking your student profile…" />;
-  }
-
-  if (session && profile?.verification_status !== 'VERIFIED') {
+  if (session && !isProfileLoading && profile?.verificationStatus !== 'VERIFIED') {
     return <Redirect href="/(auth)/pending-verification" />;
   }
 
   return (
+    <View style={styles.fill}>
     <Tabs
       screenOptions={{
         headerShown: false,
@@ -75,7 +93,12 @@ export default function TabsLayout() {
         name="inbox"
         options={{
           title: 'Inbox',
-          tabBarBadge: unreadMessageCount > 0 ? unreadMessageCount : undefined,
+          tabBarBadge:
+            (session ? messages : unreadMessageCount) > 0
+              ? session
+                ? messages
+                : unreadMessageCount
+              : undefined,
           tabBarBadgeStyle: styles.badge,
           tabBarIcon: ({ focused }) => (
             <Ionicons
@@ -100,10 +123,28 @@ export default function TabsLayout() {
         }}
       />
     </Tabs>
+    {session && isProfileLoading ? (
+      <View style={styles.cover}>
+        <LoadingState fill label="Checking your student profile…" />
+      </View>
+    ) : null}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  fill: {
+    flex: 1,
+  },
+  cover: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    backgroundColor: colors.background,
+    zIndex: 2,
+  },
   tabBar: {
     backgroundColor: colors.surface,
     borderTopColor: colors.border,

@@ -58,10 +58,9 @@ export function LoginForm() {
       <ScreenHeader title="Log in" subtitle="Verified students only" />
 
       <View style={styles.intro}>
-        <Text variant="h2">Welcome back</Text>
+        <Text variant="h2">College email</Text>
         <Text variant="bodySm" color="secondary" style={styles.introCopy}>
-          Sign in with your {APP.launchCollege.shortName} email to find rides and coordinate with
-          other students.
+          Same address you used to sign up. {APP.launchCollege.shortName} students only.
         </Text>
       </View>
 
@@ -101,7 +100,9 @@ export function LoginForm() {
           autoComplete="email"
           textContentType="emailAddress"
           leftIcon="mail-outline"
-          error={email.length > 0 && !isValidEmail(email) ? 'Enter a valid email address.' : undefined}
+          error={
+            email.length > 0 && !isValidEmail(email) ? 'Enter a valid email address.' : undefined
+          }
         />
 
         <Input
@@ -129,16 +130,54 @@ export function LoginForm() {
 
       <Pressable
         accessibilityRole="button"
+        onPress={() => router.push('/(auth)/forgot-password')}
+        style={styles.switchLink}
+      >
+        <Text variant="label" color="accent">
+          Forgot password
+        </Text>
+      </Pressable>
+
+      {__DEV__ && process.env.EXPO_PUBLIC_DEV_LOGIN === '1' ? (
+        <Button
+          label="Dev login"
+          variant="secondary"
+          loading={submitting}
+          onPress={() => {
+            const nextEmail = process.env.EXPO_PUBLIC_DEV_LOGIN_EMAIL ?? '';
+            const nextPassword = process.env.EXPO_PUBLIC_DEV_LOGIN_PASSWORD ?? '';
+            setEmail(nextEmail);
+            setPassword(nextPassword);
+            if (!nextEmail || !nextPassword) {
+              setError('Set EXPO_PUBLIC_DEV_LOGIN_EMAIL and EXPO_PUBLIC_DEV_LOGIN_PASSWORD');
+              return;
+            }
+            setSubmitting(true);
+            setError(null);
+            signIn(nextEmail, nextPassword)
+              .then(() => router.replace('/'))
+              .catch((caught) => setError(authErrorMessage(caught)))
+              .finally(() => setSubmitting(false));
+          }}
+          style={styles.submit}
+        />
+      ) : null}
+
+      <Pressable
+        accessibilityRole="button"
         onPress={() => router.replace('/(auth)/sign-up')}
         style={styles.switchLink}
       >
         <Text variant="bodySm" color="muted">
-          New to Zoomies? <Text variant="bodyStrong" color="accent">Create an account</Text>
+          New to Zoomies?{' '}
+          <Text variant="bodyStrong" color="accent">
+            Create an account
+          </Text>
         </Text>
       </Pressable>
 
-      <Text variant="caption" color="muted" align="center" style={styles.note}>
-        Demo mode is still available from the welcome screen for design review.
+      <Text variant="caption" color="muted" style={styles.note}>
+        The welcome screen still has a signed-out preview.
       </Text>
     </Screen>
   );

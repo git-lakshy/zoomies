@@ -60,11 +60,7 @@ export function UpcomingJourneyCard({
         </View>
 
         {role === 'HOSTING' && pendingRequests > 0 ? (
-          <Badge
-            label={`${pendingRequests} pending`}
-            tone="warning"
-            icon="time-outline"
-          />
+          <Badge label={`${pendingRequests} pending`} tone="warning" icon="time-outline" />
         ) : null}
         {role === 'JOINED' ? (
           <Badge label="Confirmed" tone="success" icon="shield-checkmark-outline" />

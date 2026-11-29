@@ -6,15 +6,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { useAuth } from '@/components/auth/auth-provider';
 import { ResendConfirmation } from '@/components/auth/resend-confirmation';
 import { Screen } from '@/components/layout/screen';
-import {
-  Badge,
-  Button,
-  Card,
-  Input,
-  ScreenHeader,
-  Text,
-  ToggleRow,
-} from '@/components/ui';
+import { Badge, Button, Card, Input, ScreenHeader, Text, ToggleRow } from '@/components/ui';
 import { APP } from '@/constants/config';
 import { colors, radius, spacing } from '@/constants/theme';
 import {
@@ -257,7 +249,10 @@ export function SignUpForm() {
         style={styles.switchLink}
       >
         <Text variant="bodySm" color="muted">
-          Already have an account? <Text variant="bodyStrong" color="accent">Log in</Text>
+          Already have an account?{' '}
+          <Text variant="bodyStrong" color="accent">
+            Log in
+          </Text>
         </Text>
       </Pressable>
     </Screen>
