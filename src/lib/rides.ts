@@ -295,6 +295,15 @@ export async function sendMessage(
   if (error) throwDb(error);
 }
 
+const unreadRefreshers = new Set<() => void>();
+
+export function subscribeUnreadRefresh(onChange: () => void): () => void {
+  unreadRefreshers.add(onChange);
+  return () => {
+    unreadRefreshers.delete(onChange);
+  };
+}
+
 export async function markConversationRead(conversationId: string, userId: string): Promise<void> {
   const { error } = await db()
     .from('conversation_members')
@@ -302,6 +311,7 @@ export async function markConversationRead(conversationId: string, userId: strin
     .eq('conversation_id', conversationId)
     .eq('user_id', userId);
   if (error) throwDb(error);
+  for (const refresh of unreadRefreshers) refresh();
 }
 
 export interface NoteRow {

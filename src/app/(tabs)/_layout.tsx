@@ -1,13 +1,13 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Redirect, Tabs } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { Redirect, Tabs, useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { useAuth } from '@/components/auth/auth-provider';
 import { LoadingState } from '@/components/ui';
 import { colors, fonts } from '@/constants/theme';
 import { unreadMessageCount } from '@/data/mock';
-import { subscribeNotifications, unreadCounts } from '@/lib/rides';
+import { subscribeNotifications, subscribeUnreadRefresh, unreadCounts } from '@/lib/rides';
 
 export default function TabsLayout() {
   const { session, profile, isProfileLoading } = useAuth();
@@ -24,12 +24,29 @@ export default function TabsLayout() {
         .catch(() => undefined);
     };
     pull();
-    const stop = subscribeNotifications(profile.id, pull);
+    const stopNotes = subscribeNotifications(profile.id, pull);
+    const stopRead = subscribeUnreadRefresh(pull);
     return () => {
       live = false;
-      stop();
+      stopNotes();
+      stopRead();
     };
   }, [session, profile]);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!session || !profile) return;
+      let live = true;
+      unreadCounts()
+        .then((counts) => {
+          if (live) setMessages(counts.messages);
+        })
+        .catch(() => undefined);
+      return () => {
+        live = false;
+      };
+    }, [session, profile]),
+  );
 
   // Demo mode (no session) stays available for design review. A real session
   // may only reach the dashboard once its profile is verified.
