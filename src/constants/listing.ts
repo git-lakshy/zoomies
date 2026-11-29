@@ -19,7 +19,7 @@ export const listingTypeMeta: Record<ListingType, Meta> = {
   OFFER: {
     label: 'Ride offer',
     shortLabel: 'Offer',
-    tone: 'accent',
+    tone: 'success',
     icon: 'car-sport-outline',
   },
   LOOKING: {
@@ -71,9 +71,30 @@ export const joinRequestStatusMeta: Record<JoinRequestStatus, Meta> = {
 };
 
 export const verificationMeta: Record<VerificationStatus, Meta> = {
-  VERIFIED: { label: 'Verified', shortLabel: 'Verified', tone: 'success', icon: 'shield-checkmark' },
-  PENDING: { label: 'Verification pending', shortLabel: 'Pending', tone: 'warning', icon: 'time-outline' },
-  UNVERIFIED: { label: 'Not verified', shortLabel: 'Unverified', tone: 'neutral', icon: 'shield-outline' },
+  VERIFIED: {
+    label: 'Verified',
+    shortLabel: 'Verified',
+    tone: 'success',
+    icon: 'shield-checkmark',
+  },
+  PENDING: {
+    label: 'Verification pending',
+    shortLabel: 'Pending',
+    tone: 'warning',
+    icon: 'time-outline',
+  },
+  UNVERIFIED: {
+    label: 'Not verified',
+    shortLabel: 'Unverified',
+    tone: 'neutral',
+    icon: 'shield-outline',
+  },
+  REJECTED: {
+    label: 'Not approved',
+    shortLabel: 'Rejected',
+    tone: 'danger',
+    icon: 'shield-outline',
+  },
 };
 
 export const transportTypeMeta: Record<TransportType, { label: string; icon: IconName }> = {
@@ -81,7 +102,10 @@ export const transportTypeMeta: Record<TransportType, { label: string; icon: Ico
   SHARED_CAB: { label: 'Shared cab', icon: 'car-sport-outline' },
 };
 
-export const transportPreferenceMeta: Record<TransportPreference, { label: string; icon: IconName }> = {
+export const transportPreferenceMeta: Record<
+  TransportPreference,
+  { label: string; icon: IconName }
+> = {
   PERSONAL_VEHICLE: { label: 'Personal vehicle', icon: 'car-outline' },
   SHARED_CAB: { label: 'Shared cab', icon: 'car-sport-outline' },
   EITHER: { label: 'Either works', icon: 'swap-horizontal-outline' },

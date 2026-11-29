@@ -1,6 +1,8 @@
 import type { Session } from '@supabase/supabase-js';
+import * as Linking from 'expo-linking';
 
 import { APP } from '@/constants/config';
+import type { StudentProfile, VerificationStatus } from '@/types/domain';
 
 import { requireSupabaseClient } from './supabase';
 
@@ -12,14 +14,36 @@ const RESEND_COOLDOWN_MS = 60_000;
 /** Last successful/attempted resend per email, so the cooldown survives screen changes. */
 const lastResendAt = new Map<string, number>();
 
-export type VerificationStatus = 'UNVERIFIED' | 'PENDING' | 'VERIFIED' | 'REJECTED';
-
-export interface StudentProfile {
+interface ProfileRow {
   id: string;
   full_name: string;
-  email: string;
+  email: string | null;
   college_id: string | null;
+  profile_image?: string | null;
+  course?: string | null;
+  year?: number | null;
+  bio?: string | null;
   verification_status: VerificationStatus;
+  created_at?: string;
+  show_course?: boolean | null;
+  show_year?: boolean | null;
+}
+
+export function mapProfileRow(row: ProfileRow): StudentProfile {
+  return {
+    id: row.id,
+    fullName: row.full_name,
+    email: row.email,
+    collegeId: row.college_id,
+    avatarUrl: row.profile_image ?? null,
+    course: row.course ?? null,
+    year: row.year ?? null,
+    bio: row.bio ?? null,
+    verificationStatus: row.verification_status,
+    createdAt: row.created_at ?? new Date(0).toISOString(),
+    showCourse: row.show_course ?? true,
+    showYear: row.show_year ?? true,
+  };
 }
 
 export interface CollegeOption {
@@ -102,8 +126,10 @@ export async function fetchMyProfile(userId: string): Promise<StudentProfile | n
   const client = requireSupabaseClient();
 
   const { data, error } = await client
-    .from('profiles')
-    .select('id, full_name, email, college_id, verification_status')
+    .from('student_cards')
+    .select(
+      'id, full_name, email, college_id, profile_image, course, year, bio, verification_status, created_at, show_course, show_year',
+    )
     .eq('id', userId)
     .maybeSingle();
 
@@ -111,7 +137,7 @@ export async function fetchMyProfile(userId: string): Promise<StudentProfile | n
     throw error;
   }
 
-  return (data as StudentProfile | null) ?? null;
+  return data ? mapProfileRow(data as ProfileRow) : null;
 }
 
 /** True when Supabase rejected a password login because the email is not confirmed. */
@@ -199,6 +225,26 @@ export async function signInStudent(email: string, password: string): Promise<Se
   return data.session;
 }
 
+export async function requestPasswordReset(email: string): Promise<void> {
+  const client = requireSupabaseClient();
+  const { error } = await client.auth.resetPasswordForEmail(normalizeEmail(email), {
+    redirectTo: Linking.createURL('/reset-password'),
+  });
+
+  if (error) {
+    throw error;
+  }
+}
+
+export async function updatePassword(password: string): Promise<void> {
+  const client = requireSupabaseClient();
+  const { error } = await client.auth.updateUser({ password });
+
+  if (error) {
+    throw error;
+  }
+}
+
 export async function signOutStudent(): Promise<void> {
   const client = requireSupabaseClient();
   const { error } = await client.auth.signOut();
@@ -245,7 +291,11 @@ export function authErrorMessage(error: unknown): string {
     return 'Use at least 8 characters for your password.';
   }
 
-  if (lower.includes('rate limit') || lower.includes('too many') || lower.includes('only request this after')) {
+  if (
+    lower.includes('rate limit') ||
+    lower.includes('too many') ||
+    lower.includes('only request this after')
+  ) {
     return 'Too many attempts. Wait a minute and try again.';
   }
 

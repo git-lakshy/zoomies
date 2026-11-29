@@ -15,7 +15,7 @@ export type ListingStatus = 'OPEN' | 'FULL' | 'CLOSED' | 'CANCELLED' | 'COMPLETE
 
 export type JoinRequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
 
-export type VerificationStatus = 'UNVERIFIED' | 'PENDING' | 'VERIFIED';
+export type VerificationStatus = 'UNVERIFIED' | 'PENDING' | 'VERIFIED' | 'REJECTED';
 
 /**
  * How a search result is presented. LOOKING results are never rendered as
@@ -31,11 +31,12 @@ export interface College {
   emailDomains: string[];
 }
 
+/** One student shape for the database row, the session and the demo preview. */
 export interface StudentProfile {
   id: string;
   fullName: string;
-  collegeId: string;
-  /** Display-only in Phase 2. Never exposed to other students without consent. */
+  collegeId: string | null;
+  /** Present only on the signed-in student's own profile. */
   email?: string | null;
   avatarUrl?: string | null;
   course?: string | null;
@@ -43,6 +44,8 @@ export interface StudentProfile {
   bio?: string | null;
   verificationStatus: VerificationStatus;
   createdAt: string;
+  showCourse?: boolean;
+  showYear?: boolean;
 }
 
 /** Fields shared by OFFER and LOOKING listings. */
@@ -131,7 +134,22 @@ export interface AppNotification {
   readAt?: string | null;
   relatedListingId?: string | null;
   relatedRequestId?: string | null;
+  relatedConversationId?: string | null;
 }
+
+export interface BoardComment {
+  id: string;
+  listingId: string;
+  authorId: string;
+  authorName: string;
+  parentId?: string | null;
+  body: string;
+  createdAt: string;
+}
+
+export type FeedSort = 'HOT' | 'NEW' | 'LEAVING';
+
+export type MembershipStatus = 'ACTIVE' | 'LEFT' | 'REMOVED';
 
 /** A ranked discovery result. The listing itself carries OFFER vs. LOOKING. */
 export interface MatchSuggestion {

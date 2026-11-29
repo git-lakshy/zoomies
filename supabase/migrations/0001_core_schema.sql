@@ -1,13 +1,6 @@
--- Zoomies — Phase 3 core schema (DRAFT)
---
--- This migration has NOT been applied to a Supabase project. The project URL,
--- region, and keys have not been supplied yet. Review the schema and RLS rules
--- with the owner before running `supabase db push`.
---
--- Scope of this first migration:
---   colleges, profiles, travel listings, join requests, ride members.
--- Messaging, notifications, reports, blocks, and listing events belong in a
--- later migration so each review stays small.
+-- Zoomies core schema.
+-- Colleges, profiles, travel listings, join requests, and the seat ledger.
+-- Later changes belong in new migration files.
 
 create extension if not exists pgcrypto;
 

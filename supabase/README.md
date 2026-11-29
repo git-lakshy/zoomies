@@ -17,19 +17,24 @@ service-role key is never used in the app.
 
 ## Files
 
-| File | Purpose |
-|---|---|
-| `migrations/0001_core_schema.sql` | Colleges, profiles, OFFER/LOOKING listings, join requests, ride-member seat ledger, RLS, auth triggers. |
-| `seed.sql` | Initial DSCE college row and approved email domain. |
-
-Messaging, notifications, reports, blocks, listing events, and device tokens are
-intentionally **not** in the first migration. They arrive in later, smaller
-migrations.
+| File                                  | Purpose                                                                                                 |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `migrations/0001_core_schema.sql`     | Colleges, profiles, OFFER/LOOKING listings, join requests, ride-member seat ledger, RLS, auth triggers. |
+| `migrations/0002_board_schema.sql`    | Blocks, reports, interest, comments, conversations, messages, notifications, student cards.             |
+| `migrations/0003_board_functions.sql` | Search, browse, publish, join, seat allocation, inbox.                                                  |
+| `seed.sql`                            | DSCE college row.                                                                                       |
+| `seed.dev.sql`                        | Local students, listings, requests and chats. Not for the hosted project.                               |
 
 ## Applying changes
 
-The first migration is already applied. **Do not re-run it.** Future schema changes
-must be new files in `migrations/` and pushed with:
+The first migration is already applied on the hosted project. **Do not re-run it, and do not `db push` from this checkout.** Local work uses:
+
+```bash
+supabase start
+supabase db reset
+```
+
+Hosted schema changes are a separate step the owner runs. New files belong in `migrations/`. The older hosted command, kept for that machine, is:
 
 ```powershell
 # Run from C:\dev\zoomies
@@ -57,12 +62,10 @@ clear configuration error for auth calls that cannot run offline.
 ## Security rules already encoded
 
 - RLS is enabled on every table; there are no permissive fallback policies.
-- Profiles are readable only by their owner or students at the same college.
-- Only verified students can create listings or request to join one.
-- Only the listing creator can update a listing.
+- A student can read their own `profiles` row. Other students are read through `student_cards`, which hides email and honours course/year privacy and blocks.
+- Listings, join approvals and seat changes go through the functions in `0003_board_functions.sql`.
 - Join requests are readable only by the requester or the host.
-- The client can cancel its own pending request; approvals must use a future
-  transactional RPC.
+- The client can cancel its own pending request. Approvals use `respond_to_request`, which locks the listing and recomputes seats from `ride_members`.
 - `ride_members` is the authoritative seat ledger and has **no client write
   policy**.
 - Auth triggers set `verification_status`; the client cannot change identity or

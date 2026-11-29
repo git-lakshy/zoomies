@@ -5,6 +5,7 @@ node_modules/
 
 # Supabase CLI cache
 supabase/.temp/
+supabase/.branches/
 
 # Expo
 .expo/
