@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { PixelRatio, Pressable, StyleSheet, View } from 'react-native';
 
 import { TRANSPORT_OPTIONS } from '@/components/find-ride/transport-options';
 import { Screen } from '@/components/layout/screen';
@@ -18,7 +18,7 @@ import {
 } from '@/components/ui';
 import { PlaceSuggestions } from '@/components/listing/place-suggestions';
 import { APP } from '@/constants/config';
-import { colors, spacing } from '@/constants/theme';
+import { colors, spacing, typography } from '@/constants/theme';
 import { dateOnlyFromOffset, formatFullDate, formatJourneyDate } from '@/lib/format';
 import {
   TIME_WINDOW_OPTIONS,
@@ -138,6 +138,11 @@ export function SearchForm({ onSearch }: SearchFormProps) {
     });
   }
 
+  const dotOffset =
+    PixelRatio.getFontScale() * (typography.label.lineHeight ?? 20) +
+    spacing[2] +
+    (spacing[3] * 2 + PixelRatio.getFontScale() * (typography.body.lineHeight ?? 24) - 10) / 2;
+
   return (
     <Screen
       scroll
@@ -193,42 +198,48 @@ export function SearchForm({ onSearch }: SearchFormProps) {
           </View>
 
           <View style={styles.route}>
-            <View style={styles.connector}>
-              <View style={styles.dot} />
-              <View style={styles.connectorLine} />
-              <View style={[styles.dot, styles.dotEnd]} />
+            <View style={styles.stop}>
+              <View style={styles.rail}>
+                <View style={[styles.dot, { marginTop: dotOffset }]} />
+                <View style={[styles.connectorLine, { marginBottom: -(spacing[4] + dotOffset) }]} />
+              </View>
+              <View style={styles.inputStack}>
+                <Input
+                  label="From"
+                  required
+                  placeholder="e.g. DSCE Main Gate"
+                  value={origin}
+                  onChangeText={setOrigin}
+                  onBlur={() => setTouched((current) => ({ ...current, origin: true }))}
+                  error={originError}
+                  autoCapitalize="words"
+                  returnKeyType="next"
+                />
+              </View>
             </View>
-            <View style={styles.inputStack}>
-            <Input
-              label="From"
-              required
-              placeholder="e.g. DSCE Main Gate"
-              leftIcon="ellipse"
-              value={origin}
-              onChangeText={setOrigin}
-              onBlur={() => setTouched((current) => ({ ...current, origin: true }))}
-              error={originError}
-              autoCapitalize="words"
-              returnKeyType="next"
-            />
-            <Input
-              label="To"
-              required
-              placeholder="e.g. Kempegowda Airport"
-              leftIcon="location-outline"
-              value={destination}
-              onChangeText={setDestination}
-              onBlur={() => setTouched((current) => ({ ...current, destination: true }))}
-              error={destinationError}
-              autoCapitalize="words"
-              returnKeyType="done"
-            />
-            <PlaceSuggestions query={destination} onPick={setDestination} />
+            <View style={styles.stop}>
+              <View style={styles.rail}>
+                <View style={[styles.dot, styles.dotEnd, { marginTop: dotOffset }]} />
+              </View>
+              <View style={styles.inputStack}>
+                <Input
+                  label="To"
+                  required
+                  placeholder="e.g. Kempegowda Airport"
+                  value={destination}
+                  onChangeText={setDestination}
+                  onBlur={() => setTouched((current) => ({ ...current, destination: true }))}
+                  error={destinationError}
+                  autoCapitalize="words"
+                  returnKeyType="done"
+                />
+                <PlaceSuggestions query={destination} onPick={setDestination} />
+              </View>
             </View>
           </View>
         </Card>
 
-        <Card>
+        <Card style={styles.when}>
           <Text variant="h3">When</Text>
 
           <OptionGroup
@@ -314,15 +325,19 @@ const styles = StyleSheet.create({
     gap: spacing[1],
     minHeight: 44,
   },
+  when: {
+    gap: spacing[4],
+  },
   route: {
+    gap: spacing[4],
+  },
+  stop: {
     flexDirection: 'row',
     gap: spacing[3],
   },
-  connector: {
+  rail: {
     width: 16,
     alignItems: 'center',
-    paddingTop: 28,
-    paddingBottom: spacing[2],
   },
   dot: {
     width: 10,
