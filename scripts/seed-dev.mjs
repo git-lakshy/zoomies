@@ -14,7 +14,7 @@ function hostOf(value) {
 const host = hostOf(url);
 const local = host === 'localhost' || host === '127.0.0.1' || host === '::1';
 
-if (!local || /supabase\.co|wvcocqtfwdsljxclutjd/i.test(url)) {
+if (!local || /supabase\.co/i.test(url)) {
   console.error('seed:dev refused: DATABASE_URL is not a local database');
   process.exit(1);
 }

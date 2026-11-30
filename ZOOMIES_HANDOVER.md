@@ -4,7 +4,7 @@
 **Project path:** `C:\dev\zoomies`
 **Status:** Phase 1 complete. Phase 2 **Batches A and B complete and emulator-verified**. **Phase 3 auth is complete and verified end-to-end** against the live Supabase project: sign-up, Resend confirmation email, verified-student gate, session persistence, pending screen and sign-out all work. Phase 2 batches C–F and Phase 4 (RPCs, real data) remain.
 **Git:** No repository initialised (by request). No commits, remotes, or pushes.
-**Backend:** Supabase project `wvcocqtfwdsljxclutjd.supabase.co` is live. Migration `0001_core_schema.sql` and `seed.sql` are applied; the DSCE row is present (confirmed via REST `GET /rest/v1/colleges` → 200). Custom SMTP is Resend (sending domain `auth.lilratstudios.in`, sender `noreply@auth.lilratstudios.in`); "Confirm email" is ON. A real account (`1ds24cs143@dsce.edu.in`) was confirmed and its profile flipped to `VERIFIED`. Site URL is being changed by the owner to `https://lilratstudios.in/`; `zoomies://**` stays in Redirect URLs for a future dev build.
+**Backend:** A new empty Supabase project. Apply `supabase/migrations/0001_initial.sql` with `supabase db push`. The migration inserts the DSCE college row and the places list. Turn email confirmation on, set the site URL, add redirect `zoomies://**`, and configure SMTP.
 
 > This document is the single source of truth for continuing the project in a new
 > session. Read it fully before touching code. If reality disagrees with this
@@ -256,7 +256,7 @@ C:\dev\zoomies
 ├─ .env.local                real URL + anon key (never committed)
 ├─ README.md
 ├─ supabase/                 APPLIED migrations + seed + backend notes
-│  ├─ migrations/0001_core_schema.sql
+│  ├─ migrations/0001_initial.sql
 │  └─ seed.sql
 ├─ assets/images/            template icons + splash (still Expo defaults)
 └─ src/
@@ -517,11 +517,7 @@ a confirmed ride. Nothing has been sent.”
 
 ### 4.4c Phase 3 — Supabase auth (live)
 
-**Backend (applied, not a draft):** Supabase project `wvcocqtfwdsljxclutjd`.
-`0001_core_schema.sql` and `seed.sql` were applied with `db push`. `GET
-/rest/v1/colleges` returns 200 with the DSCE row. Custom SMTP is Resend with the
-sending domain `auth.lilratstudios.in` and sender
-`noreply@auth.lilratstudios.in`; **Confirm email is ON** and must stay ON.
+**Backend:** Create an empty Supabase project and apply `0001_initial.sql` with `supabase db push`. The migration inserts the DSCE college row. Turn email confirmation on, set the site URL, add redirect `zoomies://**`, and configure SMTP.
 
 Installed dependencies:
 
@@ -569,7 +565,7 @@ Resend and Sign out. The Profile tab shows the real account card and a Sign out
 confirm dialog. Home greets the signed-in student by their real profile name and
 falls back to the mock persona in demo mode.
 
-`supabase/migrations/0001_core_schema.sql` (applied):
+`supabase/migrations/0001_initial.sql`:
 
 - enums for verification, listing type, transport, listing status, request status,
   membership;
@@ -856,7 +852,7 @@ owner should choose one before the next session starts.
 ### 6.1 Platform
 
 Supabase: PostgreSQL, Auth, Row Level Security, Realtime, Storage, Edge Functions.
-The live project is `wvcocqtfwdsljxclutjd.supabase.co`. Secrets go in `.env.local`
+Secrets go in `.env.local`
 only; the client uses the anon/publishable key, never the service-role key.
 Custom SMTP is Resend (`auth.lilratstudios.in`, sender
 `noreply@auth.lilratstudios.in`) with "Confirm email" ON.

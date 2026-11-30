@@ -274,7 +274,7 @@ export function authErrorMessage(error: unknown): string {
     lower.includes('schema cache') ||
     lower.includes('pgrst205')
   ) {
-    return 'The database schema is not installed yet. Apply supabase/migrations/0001_core_schema.sql, then try again.';
+    return 'The database schema is not installed yet. Apply supabase/migrations/0001_initial.sql, then try again.';
   }
 
   if (lower.includes('invalid login credentials')) {

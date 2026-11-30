@@ -17,7 +17,7 @@ function hostOf(value) {
 const databaseHost = hostOf(url);
 if (
   (databaseHost !== 'localhost' && databaseHost !== '127.0.0.1' && databaseHost !== '::1') ||
-  /supabase\.co|wvcocqtfwdsljxclutjd/i.test(url)
+  /supabase\.co/i.test(url)
 ) {
   console.error('db tests refused: DATABASE_URL is not a local database');
   process.exit(1);
@@ -32,7 +32,7 @@ const ids = {
 };
 
 const migrationSql = fs.readFileSync(
-  new URL('../supabase/migrations/0004_places.sql', import.meta.url),
+  new URL('../supabase/migrations/0001_initial.sql', import.meta.url),
   'utf8',
 );
 const failures = [];
@@ -499,92 +499,6 @@ check(
 );
 check('the hot cursor walks score order', nextHot.rows[0]?.id && nextHot.rows[0].id !== hotId, nextHot.rows[0]?.id);
 
-const probeName = 'zoomies_mig_probe';
-const probeUrl = new URL(url);
-probeUrl.pathname = `/${probeName}`;
-await admin(`drop database if exists ${probeName} with (force)`);
-await admin(`create database ${probeName} template template0`);
-const probe = new pg.Client({ connectionString: probeUrl.toString() });
-let probeOpen = false;
-try {
-  await probe.connect();
-  probeOpen = true;
-  const roles = await admin(`select rolname from pg_roles where rolname in ('anon', 'authenticated')`);
-  const present = new Set(roles.rows.map((row) => row.rolname));
-  if (!present.has('anon')) await admin('create role anon nologin');
-  if (!present.has('authenticated')) await admin('create role authenticated nologin');
-  await probe.query(`
-    create schema auth;
-    create table auth.users (
-      id uuid primary key,
-      email text,
-      email_confirmed_at timestamptz,
-      raw_user_meta_data jsonb
-    );
-    create function auth.uid() returns uuid language sql stable as $$ select null::uuid $$;
-  `);
-  await probe.query(
-    fs.readFileSync(new URL('../supabase/migrations/0001_core_schema.sql', import.meta.url), 'utf8'),
-  );
-  await probe.query(`
-    insert into public.colleges (id, name, city, email_domains)
-    values (
-      '00000000-0000-4000-e000-0000000000c0',
-      'Migration Probe',
-      'Probe',
-      array['students.zoomies.test']
-    );
-    insert into auth.users (id, email, email_confirmed_at, raw_user_meta_data)
-    values (
-      '00000000-0000-4000-e000-000000000001',
-      'probe@students.zoomies.test',
-      now(),
-      jsonb_build_object(
-        'full_name', 'Probe',
-        'college_id', '00000000-0000-4000-e000-0000000000c0'
-      )
-    );
-    insert into public.travel_listings (
-      creator_id, college_id, listing_type, transport_type,
-      origin_label, destination_label, departure_date, departure_time,
-      seats_available, expected_contribution
-    ) values (
-      '00000000-0000-4000-e000-000000000001',
-      '00000000-0000-4000-e000-0000000000c0',
-      'OFFER', 'PERSONAL_VEHICLE',
-      'DSCE', 'Airport', current_date + 1, '09:00',
-      3, 200
-    );
-  `);
-  await probe.query(
-    fs.readFileSync(new URL('../supabase/migrations/0002_board_schema.sql', import.meta.url), 'utf8'),
-  );
-  const repaired = await probe.query(
-    `select total_seats from public.travel_listings where listing_type = 'OFFER'`,
-  );
-  const constraint = await probe.query(
-    `select pg_get_constraintdef(oid) as def
-     from pg_constraint
-     where conname = 'offer_requires_seats'`,
-  );
-  check(
-    '0002 backfills an existing offer',
-    repaired.rows.length === 1 && Number(repaired.rows[0].total_seats) === 3,
-    String(repaired.rows[0]?.total_seats),
-  );
-  check(
-    '0002 installs the seat constraint from the migration file',
-    /total_seats is not null/i.test(constraint.rows[0]?.def ?? ''),
-  );
-} catch (error) {
-  failures.push(
-    `0002 applies on an existing offer: ${error instanceof Error ? error.message : error}`,
-  );
-} finally {
-  if (probeOpen) await probe.end();
-  await admin(`drop database if exists ${probeName} with (force)`);
-}
-
 const placeCases = [
   ['dsce', 'dsce'],
   ['dayananda sagar', 'dsce'],
@@ -999,16 +913,9 @@ try {
     );
     create function auth.uid() returns uuid language sql stable as $$ select null::uuid $$;
   `);
-  for (const file of [
-    '0001_core_schema.sql',
-    '0002_board_schema.sql',
-    '0003_board_functions.sql',
-    '0004_places.sql',
-  ]) {
-    await extProbe.query(
-      fs.readFileSync(new URL(`../supabase/migrations/${file}`, import.meta.url), 'utf8'),
-    );
-  }
+  await extProbe.query(
+    fs.readFileSync(new URL('../supabase/migrations/0001_initial.sql', import.meta.url), 'utf8'),
+  );
   const where = await extProbe.query(`
     select e.extname, n.nspname
     from pg_extension e
@@ -1030,61 +937,6 @@ try {
 } finally {
   if (extProbeOpen) await extProbe.end();
   await admin(`drop database if exists ${extProbeName} with (force)`);
-}
-
-const publicProbeName = 'zoomies_ext_public';
-const publicProbeUrl = new URL(url);
-publicProbeUrl.pathname = `/${publicProbeName}`;
-await admin(`drop database if exists ${publicProbeName} with (force)`);
-await admin(`create database ${publicProbeName} template template0`);
-const publicProbe = new pg.Client({ connectionString: publicProbeUrl.toString() });
-let publicProbeOpen = false;
-try {
-  await publicProbe.connect();
-  publicProbeOpen = true;
-  await publicProbe.query(`
-    create extension pg_trgm;
-    create extension unaccent;
-    create schema auth;
-    create table auth.users (
-      id uuid primary key,
-      email text,
-      email_confirmed_at timestamptz,
-      raw_user_meta_data jsonb
-    );
-    create function auth.uid() returns uuid language sql stable as $$ select null::uuid $$;
-  `);
-  for (const file of [
-    '0001_core_schema.sql',
-    '0002_board_schema.sql',
-    '0003_board_functions.sql',
-    '0004_places.sql',
-  ]) {
-    await publicProbe.query(
-      fs.readFileSync(new URL(`../supabase/migrations/${file}`, import.meta.url), 'utf8'),
-    );
-  }
-  const where = await publicProbe.query(`
-    select e.extname, n.nspname
-    from pg_extension e
-    join pg_namespace n on n.oid = e.extnamespace
-    where e.extname in ('pg_trgm', 'unaccent')
-  `);
-  const resolved = await publicProbe.query(`select public.resolve_place('airprot') as id`);
-  check(
-    'migrations move pg_trgm and unaccent out of public',
-    where.rows.length === 2 &&
-      where.rows.every((row) => row.nspname === 'extensions') &&
-      resolved.rows[0].id === 'airport',
-    `${where.rows.map((row) => `${row.extname}:${row.nspname}`).join(',')} ${resolved.rows[0]?.id}`,
-  );
-} catch (error) {
-  failures.push(
-    `migrations move pg_trgm and unaccent out of public: ${error instanceof Error ? error.message : error}`,
-  );
-} finally {
-  if (publicProbeOpen) await publicProbe.end();
-  await admin(`drop database if exists ${publicProbeName} with (force)`);
 }
 
 if (failures.length > 0) {

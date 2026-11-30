@@ -70,7 +70,7 @@ Blue and white, with yellow for the strongest action. Tokens live in `src/consta
 | accent     | `#2251E8` |
 | yellow     | `#FFC629` |
 | text       | `#13161F` |
-| danger     | `#D93636` |
+| danger     | `#C42B2B` |
 
 Type: Plus Jakarta Sans, SIL Open Font License 1.1. Times and prices use the same face with tabular figures.
 
@@ -95,6 +95,31 @@ Type: Plus Jakarta Sans, SIL Open Font License 1.1. Times and prices use the sam
 - Only a profile with `verification_status = 'VERIFIED'` can reach the dashboard;
   unverified sessions are held on the pending screen.
 
+## Supabase
+
+Create an empty project, then from this repo:
+
+```bash
+supabase link --project-ref <project-ref>
+supabase db push
+```
+
+`db push` applies `supabase/migrations/0001_initial.sql`. That file builds the schema and inserts the DSCE college (`dsce.edu.in`) and the places list.
+
+In the project Authentication settings:
+
+- Turn email confirmation on.
+- Set the site URL.
+- Add the redirect URL `zoomies://**`.
+- Configure SMTP so confirmation mail can send.
+
+Copy the project URL and the anon key into `.env.local`:
+
+```dotenv
+EXPO_PUBLIC_SUPABASE_URL=https://<project-ref>.supabase.co
+EXPO_PUBLIC_SUPABASE_ANON_KEY=<anon-key>
+```
+
 ## Local development
 
 Requires Docker and the Supabase CLI.
@@ -105,14 +130,16 @@ npm run seed:dev
 npm run test:db
 ```
 
-`supabase start` prints a local anon key. Put it in `.env.local` with the local API URL (`http://127.0.0.1:54321`). Do not point this checkout at the hosted project. `db reset` loads `seed.sql` only.
+`supabase start` prints a local anon key. Put it in `.env.local` with the local API URL (`http://127.0.0.1:54321`). `db reset` runs the migration and `seed.sql`.
 
 `npm run seed:dev` loads invented students, listings, requests, chats and notifications into the local database. It refuses any URL that is not localhost. Every local account uses the password `campus-ride` on `@students.zoomies.test`. Examples:
 
 - `aanya.rao.dev@students.zoomies.test`
 - `kabir.menon.dev@students.zoomies.test`
 
-A development build can show a Dev login button when both `__DEV__` is true and `EXPO_PUBLIC_DEV_LOGIN=1`. Set `EXPO_PUBLIC_DEV_LOGIN_EMAIL` and `EXPO_PUBLIC_DEV_LOGIN_PASSWORD` in `.env.local`. Do not set `EXPO_PUBLIC_DEV_LOGIN`, `EXPO_PUBLIC_DEV_LOGIN_EMAIL`, or `EXPO_PUBLIC_DEV_LOGIN_PASSWORD` on an EAS production profile. That button is absent from production builds. The fixture domain is accepted by the client only while `__DEV__` is true.
+A development build can show a Dev login button when both `__DEV__` is true and `EXPO_PUBLIC_DEV_LOGIN=1`. Set `EXPO_PUBLIC_DEV_LOGIN_EMAIL` and `EXPO_PUBLIC_DEV_LOGIN_PASSWORD` in `.env.local`. The fixture domain is accepted by the client only while `__DEV__` is true.
+
+`eas.json` has a `preview` profile: an Android APK with internal distribution. It uses the EAS `preview` environment, which must define `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY`. Do not set `EXPO_PUBLIC_DEV_LOGIN` there.
 
 ## Notes
 

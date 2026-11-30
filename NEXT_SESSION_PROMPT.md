@@ -55,8 +55,7 @@ College of Engineering (DSCE), Bengaluru, with `@dsce.edu.in` student emails.
   (account card + sign-out) are real; Explore, My Rides and Inbox are honest
   `ComingSoon` placeholders. Offer a Ride and Looking for a Ride are Batch C
   placeholders.
-- **Auth is live**: Supabase project `wvcocqtfwdsljxclutjd`, schema/seed applied,
-  Resend SMTP with "Confirm email" ON. `src/lib/auth.ts` owns sign-up/in/out,
+- **Auth:** `src/lib/auth.ts` owns sign-up/in/out,
   profile fetch, resend + the 60-second cooldown, and error mapping.
   `src/components/auth/auth-provider.tsx` holds the session and profile.
   `src/app/index.tsx` is the gate: Welcome when signed out, pending-verification
