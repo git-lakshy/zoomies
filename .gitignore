@@ -36,8 +36,7 @@ yarn-error.*
 
 # env files — `.env.example` is committed, real values never are
 .env
-.env.local
-.env.*.local
+.env*.local
 
 # typescript
 *.tsbuildinfo
