@@ -26,9 +26,9 @@ export const colors = {
   textMuted: '#5F6675',
   textInverse: '#FFFFFF',
 
-  success: '#8A6400',
-  successSoft: '#FFF6D6',
-  danger: '#D93636',
+  success: '#18794A',
+  successSoft: '#E6F5EC',
+  danger: '#C42B2B',
   dangerSoft: '#FDECEC',
   info: '#2251E8',
   infoSoft: '#EAF0FF',
@@ -37,7 +37,7 @@ export const colors = {
   neutralSoft: 'rgba(19, 22, 31, 0.06)',
 
   offer: '#2251E8',
-  looking: '#8A6400',
+  looking: '#0C6B66',
 
   overlay: 'rgba(19, 22, 31, 0.46)',
   transparent: 'transparent',
