@@ -1,8 +1,12 @@
 import { type ReactNode } from 'react';
 import { Pressable, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
-import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue } from 'react-native-reanimated';
+import Animated, {
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+} from 'react-native-reanimated';
 
-import { moveSpring } from '@/components/motion/spring';
+import { moveTo } from '@/components/motion/spring';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
@@ -21,11 +25,11 @@ export function PressableScale({
       {...rest}
       disabled={disabled}
       onPressIn={(event) => {
-        if (!reduced && !disabled) moveSpring(scale, 0.97);
+        if (!reduced && !disabled) moveTo(scale, 0.97);
         rest.onPressIn?.(event);
       }}
       onPressOut={(event) => {
-        moveSpring(scale, 1);
+        moveTo(scale, 1);
         rest.onPressOut?.(event);
       }}
       style={[animated, style]}

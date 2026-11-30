@@ -1,9 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { PixelRatio, Pressable, StyleSheet, View } from 'react-native';
 
 import { Enter } from '@/components/motion/enter';
 import { Avatar, Button, Text } from '@/components/ui';
-import { colors, radius, shadows, spacing } from '@/constants/theme';
+import { colors, radius, shadows, spacing, typography } from '@/constants/theme';
 import { formatClock, formatJourneyDate, formatMoney } from '@/lib/format';
 import type { TravelListing } from '@/types/domain';
 
@@ -44,14 +44,29 @@ export function RideRow({
     ? `${listing.seatsAvailable}/${listing.totalSeats} seats`
     : `${listing.travellerCount} going`;
   const who = [course, year != null ? `Yr ${year}` : null].filter(Boolean).join(' · ');
-  const money = offer ? formatMoney(fare) : fare != null ? `budget about ${formatMoney(fare)}` : null;
+  const money = offer
+    ? formatMoney(fare)
+    : fare != null
+      ? `budget about ${formatMoney(fare)}`
+      : null;
+  const dayLabel = formatJourneyDate(listing.departureDate);
+  const replies = comments == null ? null : comments === 1 ? '1 reply' : `${comments} replies`;
+  const interestWord = interested ? 'Interested' : "I'm interested";
+  const interestLabel = interest != null ? `${interestWord}, ${interest} interested` : interestWord;
+  const dotNudge = Math.max(
+    0,
+    (PixelRatio.getFontScale() * (typography.bodyStrong.lineHeight ?? 24) - 8) / 2,
+  );
   const rowLabel = [
     `${listing.origin} to ${listing.destination}`,
     formatClock(listing.departureTime),
-    formatJourneyDate(listing.departureDate),
+    dayLabel,
     offer ? 'Offer' : 'Looking',
     seats,
     money,
+    interest != null ? `${interest} interested` : null,
+    replies,
+    !offer ? 'Not a confirmed ride' : null,
   ]
     .filter(Boolean)
     .join(', ');
@@ -68,14 +83,17 @@ export function RideRow({
           <View style={styles.top}>
             <Avatar name={name} uri={avatarUrl} size={40} />
             <View style={styles.identity}>
-              <View style={styles.nameRow}>
-                <Text variant="label" numberOfLines={1} style={styles.name}>
-                  {name ?? (offer ? 'Offer' : 'Looking')}
-                </Text>
-                {name ? (
+              <Text variant="overline" style={{ color: offer ? colors.accent : colors.yellowInk }}>
+                {offer ? 'Offer' : 'Looking'}
+              </Text>
+              {name ? (
+                <View style={styles.nameRow}>
+                  <Text variant="label" numberOfLines={1} style={styles.name}>
+                    {name}
+                  </Text>
                   <Ionicons name="checkmark-circle" size={14} color={colors.success} />
-                ) : null}
-              </View>
+                </View>
+              ) : null}
               {who ? (
                 <Text variant="caption" color="muted" numberOfLines={1}>
                   {who}
@@ -84,22 +102,30 @@ export function RideRow({
             </View>
             <View style={styles.when}>
               <Text variant="meta">{formatClock(listing.departureTime)}</Text>
-              <Text variant="caption" color="muted">
-                {formatJourneyDate(listing.departureDate)}
+              <Text
+                variant="caption"
+                style={{ color: dayLabel === 'Today' ? colors.yellowInk : colors.textMuted }}
+              >
+                {dayLabel}
               </Text>
             </View>
           </View>
           <View style={styles.route}>
-            <Text variant="bodyStrong">{listing.origin}</Text>
-            <View style={styles.routeTo}>
-              <Ionicons name="arrow-forward" size={14} color={colors.textMuted} />
-              <Text variant="bodyStrong" style={styles.place}>
-                {listing.destination}
-              </Text>
+            <View style={[styles.connector, { paddingVertical: dotNudge }]}>
+              <View style={styles.dot} />
+              <View style={styles.stem} />
+              <View style={[styles.dot, styles.dotEnd]} />
+            </View>
+            <View style={styles.places}>
+              <Text variant="bodyStrong">{listing.origin}</Text>
+              <Text variant="bodyStrong">{listing.destination}</Text>
             </View>
           </View>
           <View style={styles.stats}>
-            <Text variant="caption" color="secondary">
+            <Text
+              variant="caption"
+              style={{ color: offer ? colors.yellowInk : colors.textSecondary }}
+            >
               {seats}
             </Text>
             <Text variant="meta" color={offer ? 'success' : 'muted'}>
@@ -115,9 +141,9 @@ export function RideRow({
                 {interest} interested
               </Text>
             ) : null}
-            {comments != null ? (
+            {replies ? (
               <Text variant="caption" color="muted">
-                {comments === 1 ? '1 reply' : `${comments} replies`}
+                {replies}
               </Text>
             ) : null}
             {detail ? (
@@ -137,23 +163,19 @@ export function RideRow({
             ) : null}
           </View>
         </Pressable>
-        <View style={styles.actions}>
+        {onInterest ? (
           <Button
-            label="View"
+            label={interestWord}
+            accessibilityLabel={interestLabel}
             variant="secondary"
             size="sm"
-            onPress={onPress}
-            style={styles.action}
-          />
-          <Button
-            label={onInterest ? 'Interested' : 'Open'}
-            variant="highlight"
-            size="sm"
             selected={Boolean(interested)}
-            onPress={onInterest ?? onPress}
-            style={styles.action}
+            icon={
+              interested ? <Ionicons name="checkmark" size={16} color={colors.accent} /> : undefined
+            }
+            onPress={onInterest}
           />
-        </View>
+        ) : null}
       </View>
     </Enter>
   );
@@ -197,27 +219,39 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
   },
   route: {
-    gap: spacing[1],
-  },
-  routeTo: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
     gap: spacing[2],
   },
-  place: {
+  connector: {
+    width: 12,
+    alignItems: 'center',
+  },
+  dot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    borderWidth: 2,
+    borderColor: colors.accent,
+    backgroundColor: colors.surface,
+  },
+  dotEnd: {
+    backgroundColor: colors.accent,
+  },
+  stem: {
+    width: 2,
     flex: 1,
+    marginVertical: 2,
+    backgroundColor: colors.borderStrong,
+  },
+  places: {
+    flex: 1,
+    justifyContent: 'space-between',
+    gap: spacing[2],
   },
   stats: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
     gap: spacing[2],
-  },
-  actions: {
-    flexDirection: 'row',
-    gap: spacing[2],
-  },
-  action: {
-    flex: 1,
   },
 });

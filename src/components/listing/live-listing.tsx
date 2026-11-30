@@ -17,7 +17,14 @@ import {
   Text,
 } from '@/components/ui';
 import { colors, radius, spacing } from '@/constants/theme';
-import { countLabel, departureHasPassed, formatClock, formatFullDate, formatMoney, statusWord } from '@/lib/format';
+import {
+  countLabel,
+  departureHasPassed,
+  formatClock,
+  formatFullDate,
+  formatMoney,
+  statusWord,
+} from '@/lib/format';
 import type { ListingDetail, ListingRecord } from '@/lib/map';
 import {
   addComment,
@@ -68,7 +75,9 @@ export function LiveListing({ id }: { id: string }) {
     work: () => Promise<void>;
   } | null>(null);
   const [confirmError, setConfirmError] = useState<string | null>(null);
-  const [authors, setAuthors] = useState<Record<string, { course: string | null; year: number | null }>>({});
+  const [authors, setAuthors] = useState<
+    Record<string, { course: string | null; year: number | null }>
+  >({});
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -83,7 +92,10 @@ export function LiveListing({ id }: { id: string }) {
         const writers = writerIds.length > 0 ? await loadStudents(writerIds).catch(() => []) : [];
         setAuthors(
           Object.fromEntries(
-            writers.map((writer) => [writer.id, { course: writer.course ?? null, year: writer.year ?? null }]),
+            writers.map((writer) => [
+              writer.id,
+              { course: writer.course ?? null, year: writer.year ?? null },
+            ]),
           ),
         );
       }
@@ -117,8 +129,7 @@ export function LiveListing({ id }: { id: string }) {
 
   if (loading && !detail) {
     return (
-      <Screen>
-        <ScreenHeader title="Ride" />
+      <Screen header={<ScreenHeader title="Ride" tone="brand" />}>
         <LoadingState label="Loading the ride…" />
       </Screen>
     );
@@ -126,8 +137,7 @@ export function LiveListing({ id }: { id: string }) {
 
   if (!detail) {
     return (
-      <Screen>
-        <ScreenHeader title="Ride" />
+      <Screen header={<ScreenHeader title="Ride" tone="brand" />}>
         <ErrorState
           title="Ride not available"
           message={error ?? 'It may have been removed.'}
@@ -242,11 +252,20 @@ export function LiveListing({ id }: { id: string }) {
       : listing.transportPreference === 'PERSONAL_VEHICLE'
         ? 'Car'
         : 'Car or cab';
-  const eachPays = offer ? formatMoney(listing.expectedContribution) : `~ ${formatMoney(listing.budget)}`;
+  const eachPays = offer
+    ? formatMoney(listing.expectedContribution)
+    : `~ ${formatMoney(listing.budget)}`;
 
   return (
     <Screen
       scroll
+      header={
+        <ScreenHeader
+          tone="brand"
+          title={offer ? 'Offer' : 'Looking'}
+          subtitle={detail.creator.fullName}
+        />
+      }
       contentContainerStyle={styles.content}
       footer={
         !mine && offer && listing.status === 'OPEN' ? (
@@ -255,7 +274,7 @@ export function LiveListing({ id }: { id: string }) {
               label={
                 detail.viewerInterested
                   ? `Interested ✓ · ${detail.interestCount}`
-                  : `Interested · ${detail.interestCount}`
+                  : `I'm interested · ${detail.interestCount}`
               }
               variant="secondary"
               size="sm"
@@ -284,12 +303,11 @@ export function LiveListing({ id }: { id: string }) {
         ) : undefined
       }
     >
-      <ScreenHeader title={offer ? 'Offer' : 'Looking'} subtitle={detail.creator.fullName} />
       <View style={styles.page}>
         <View style={styles.routeHead}>
           <View style={[styles.rail, { backgroundColor: offer ? colors.offer : colors.looking }]} />
           <View style={styles.routeCopy}>
-            <Text variant="overline" color={offer ? 'success' : 'secondary'}>
+            <Text variant="overline" style={{ color: offer ? colors.accent : colors.yellowInk }}>
               {offer ? 'Offer' : 'Looking'}
             </Text>
             <Text variant="h2">{listing.origin}</Text>
@@ -317,7 +335,9 @@ export function LiveListing({ id }: { id: string }) {
             <Text variant="caption" color="muted">
               {offer ? 'Seats left' : 'Going'}
             </Text>
-            <Text variant="meta">{offer ? String(listing.seatsAvailable) : String(listing.travellerCount)}</Text>
+            <Text variant="meta" style={offer ? { color: colors.yellowInk } : undefined}>
+              {offer ? String(listing.seatsAvailable) : String(listing.travellerCount)}
+            </Text>
           </View>
           <View style={styles.cell}>
             <Text variant="caption" color="muted">
@@ -432,12 +452,7 @@ export function LiveListing({ id }: { id: string }) {
           />
         ) : null}
         {!mine && activeMember ? (
-          <Button
-            label="Leave ride"
-            variant="danger"
-            loading={busy}
-            onPress={askLeave}
-          />
+          <Button label="Leave ride" variant="danger" loading={busy} onPress={askLeave} />
         ) : null}
         {!mine && !offer && listing.status === 'OPEN' ? (
           <Button

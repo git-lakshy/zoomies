@@ -7,9 +7,13 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
-import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue } from 'react-native-reanimated';
+import Animated, {
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+} from 'react-native-reanimated';
 
-import { moveSpring } from '@/components/motion/spring';
+import { moveTo } from '@/components/motion/spring';
 import { colors, layout, opacity, radius, spacing, typography } from '@/constants/theme';
 import { tap } from '@/lib/haptics';
 
@@ -107,6 +111,9 @@ export function Button({
   selected = false,
 }: ButtonProps) {
   const palette = variantStyles[variant];
+  const tinted = selected && (variant === 'secondary' || variant === 'ghost');
+  const yellowTint = selected && variant === 'highlight';
+  const labelColor = yellowTint ? colors.yellowInk : tinted ? colors.accent : palette.text;
   const isInactive = disabled || loading;
   const labelStyle = size === 'md' || size === 'lg' ? typography.bodyStrong : typography.label;
   const reduced = useReducedMotion();
@@ -121,10 +128,10 @@ export function Button({
         accessibilityState={{ disabled: isInactive, busy: loading, selected }}
         testID={testID}
         onPressIn={() => {
-          if (!reduced && !isInactive) moveSpring(scale, 0.97);
+          if (!reduced && !isInactive) moveTo(scale, 0.97);
         }}
         onPressOut={() => {
-          moveSpring(scale, 1);
+          moveTo(scale, 1);
         }}
         onPress={
           isInactive
@@ -136,9 +143,9 @@ export function Button({
                 onPress?.();
               }
         }
-      disabled={isInactive}
-      hitSlop={hitSlop}
-      style={({ pressed }) => [
+        disabled={isInactive}
+        hitSlop={hitSlop}
+        style={({ pressed }) => [
           styles.base,
           {
             minHeight: heights[size],
@@ -146,26 +153,22 @@ export function Button({
             paddingHorizontal: horizontalPadding[size],
             backgroundColor: pressed
               ? palette.pressed
-              : selected && variant !== 'highlight'
-                ? colors.accentSoft
-                : palette.background,
-            borderColor: selected && variant !== 'highlight' ? colors.accent : palette.border,
+              : yellowTint
+                ? colors.yellowSoft
+                : tinted
+                  ? colors.accentSoft
+                  : palette.background,
+            borderColor: yellowTint ? colors.yellowInk : tinted ? colors.accent : palette.border,
             opacity: disabled && !loading ? opacity.disabled : 1,
           },
         ]}
       >
         {loading ? (
-          <ActivityIndicator size="small" color={palette.text} />
+          <ActivityIndicator size="small" color={labelColor} />
         ) : icon && iconPosition === 'left' ? (
           <View style={styles.iconLeft}>{icon}</View>
         ) : null}
-        <Text
-          style={[
-            labelStyle,
-            { color: selected && variant !== 'highlight' ? colors.accent : palette.text },
-          ]}
-          numberOfLines={2}
-        >
+        <Text style={[labelStyle, { color: labelColor }]} numberOfLines={2}>
           {label}
         </Text>
         {!loading && icon && iconPosition === 'right' ? (

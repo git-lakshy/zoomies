@@ -52,4 +52,24 @@ describe('RideRow', () => {
     );
     expect(view.getByText(/Not a confirmed ride/)).toBeTruthy();
   });
+
+  it('labels interest by state and keeps the count in the button name', async () => {
+    const idle = await render(
+      <RideRow listing={offer} name="Aanya Rao" interest={2} onInterest={() => undefined} />,
+    );
+    expect(idle.getByText("I'm interested")).toBeTruthy();
+    expect(idle.getByLabelText("I'm interested, 2 interested")).toBeTruthy();
+
+    const on = await render(
+      <RideRow
+        listing={offer}
+        name="Aanya Rao"
+        interest={3}
+        interested
+        onInterest={() => undefined}
+      />,
+    );
+    expect(on.getByText('Interested')).toBeTruthy();
+    expect(on.getByLabelText('Interested, 3 interested')).toBeTruthy();
+  });
 });
