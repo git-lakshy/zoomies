@@ -49,11 +49,7 @@ export const Input = forwardRef<ComponentRef<typeof TextInput>, InputProps>(func
   const [focused, setFocused] = useState(false);
   const [obscured, setObscured] = useState(Boolean(secureTextEntry));
 
-  const borderColor = error
-    ? colors.danger
-    : focused
-      ? colors.accent
-      : colors.border;
+  const borderColor = error ? colors.danger : focused ? colors.accent : colors.border;
 
   return (
     <View style={containerStyle}>
@@ -153,7 +149,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     backgroundColor: colors.input,
     borderWidth: 1,
-    borderRadius: radius.md,
+    borderRadius: radius.lg,
     paddingHorizontal: spacing[3] + 2,
     paddingVertical: spacing[3],
   },

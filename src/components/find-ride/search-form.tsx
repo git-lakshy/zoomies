@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { PixelRatio, Pressable, StyleSheet, View } from 'react-native';
 
 import { TRANSPORT_OPTIONS } from '@/components/find-ride/transport-options';
 import { Screen } from '@/components/layout/screen';
@@ -16,9 +16,9 @@ import {
   ToggleRow,
   type OptionGroupOption,
 } from '@/components/ui';
+import { PlaceSuggestions } from '@/components/listing/place-suggestions';
 import { APP } from '@/constants/config';
-import { colors, spacing } from '@/constants/theme';
-import { MOCK_NOTICE } from '@/data/mock';
+import { colors, spacing, typography } from '@/constants/theme';
 import { dateOnlyFromOffset, formatFullDate, formatJourneyDate } from '@/lib/format';
 import {
   TIME_WINDOW_OPTIONS,
@@ -37,14 +37,14 @@ const TIME_WINDOW_ICONS: Record<TimeWindow, IconName> = {
   NIGHT: 'moon-outline',
 };
 
-const timeWindowOptions: OptionGroupOption<TimeWindow>[] = TIME_WINDOW_OPTIONS.map(
-  (option) => ({ ...option, icon: TIME_WINDOW_ICONS[option.value] }),
-);
+const timeWindowOptions: OptionGroupOption<TimeWindow>[] = TIME_WINDOW_OPTIONS.map((option) => ({
+  ...option,
+  icon: TIME_WINDOW_ICONS[option.value],
+}));
 
 const dateOptions: OptionGroupOption<string>[] = Array.from({ length: 7 }, (_, index) => {
   const value = dateOnlyFromOffset(index);
-  const label =
-    index === 0 ? 'Today' : index === 1 ? 'Tomorrow' : formatJourneyDate(value);
+  const label = index === 0 ? 'Today' : index === 1 ? 'Tomorrow' : formatJourneyDate(value);
   return { value, label };
 });
 
@@ -138,6 +138,11 @@ export function SearchForm({ onSearch }: SearchFormProps) {
     });
   }
 
+  const dotOffset =
+    PixelRatio.getFontScale() * (typography.label.lineHeight ?? 20) +
+    spacing[2] +
+    (spacing[3] * 2 + PixelRatio.getFontScale() * (typography.body.lineHeight ?? 24) - 10) / 2;
+
   return (
     <Screen
       scroll
@@ -171,8 +176,8 @@ export function SearchForm({ onSearch }: SearchFormProps) {
 
       <View style={styles.page}>
         <Text variant="bodySm" color="secondary">
-          Search rides with spare seats, students heading the same way, or potential
-          shared-cab groups.
+          Search rides with spare seats, students heading the same way, or potential shared-cab
+          groups.
         </Text>
 
         <Card>
@@ -192,35 +197,49 @@ export function SearchForm({ onSearch }: SearchFormProps) {
             </Pressable>
           </View>
 
-          <View style={styles.inputStack}>
-            <Input
-              label="From"
-              required
-              placeholder="e.g. DSCE Main Gate"
-              leftIcon="radio-button-on-outline"
-              value={origin}
-              onChangeText={setOrigin}
-              onBlur={() => setTouched((current) => ({ ...current, origin: true }))}
-              error={originError}
-              autoCapitalize="words"
-              returnKeyType="next"
-            />
-            <Input
-              label="To"
-              required
-              placeholder="e.g. Kempegowda Airport"
-              leftIcon="location-outline"
-              value={destination}
-              onChangeText={setDestination}
-              onBlur={() => setTouched((current) => ({ ...current, destination: true }))}
-              error={destinationError}
-              autoCapitalize="words"
-              returnKeyType="done"
-            />
+          <View style={styles.route}>
+            <View style={styles.stop}>
+              <View style={styles.rail}>
+                <View style={[styles.dot, { marginTop: dotOffset }]} />
+                <View style={[styles.connectorLine, { marginBottom: -(spacing[4] + dotOffset) }]} />
+              </View>
+              <View style={styles.inputStack}>
+                <Input
+                  label="From"
+                  required
+                  placeholder="e.g. DSCE Main Gate"
+                  value={origin}
+                  onChangeText={setOrigin}
+                  onBlur={() => setTouched((current) => ({ ...current, origin: true }))}
+                  error={originError}
+                  autoCapitalize="words"
+                  returnKeyType="next"
+                />
+              </View>
+            </View>
+            <View style={styles.stop}>
+              <View style={styles.rail}>
+                <View style={[styles.dot, styles.dotEnd, { marginTop: dotOffset }]} />
+              </View>
+              <View style={styles.inputStack}>
+                <Input
+                  label="To"
+                  required
+                  placeholder="e.g. Kempegowda Airport"
+                  value={destination}
+                  onChangeText={setDestination}
+                  onBlur={() => setTouched((current) => ({ ...current, destination: true }))}
+                  error={destinationError}
+                  autoCapitalize="words"
+                  returnKeyType="done"
+                />
+                <PlaceSuggestions query={destination} onPick={setDestination} />
+              </View>
+            </View>
           </View>
         </Card>
 
-        <Card>
+        <Card style={styles.when}>
           <Text variant="h3">When</Text>
 
           <OptionGroup
@@ -279,10 +298,6 @@ export function SearchForm({ onSearch }: SearchFormProps) {
             hint="Leave blank for any amount. Zoomies processes no payments."
           />
         </Card>
-
-        <Text variant="caption" color="muted" align="center" style={styles.notice}>
-          {MOCK_NOTICE}
-        </Text>
       </View>
     </Screen>
   );
@@ -310,8 +325,45 @@ const styles = StyleSheet.create({
     gap: spacing[1],
     minHeight: 44,
   },
-  inputStack: {
+  when: {
     gap: spacing[4],
+  },
+  route: {
+    gap: spacing[4],
+  },
+  stop: {
+    flexDirection: 'row',
+    gap: spacing[3],
+  },
+  rail: {
+    width: 16,
+    alignItems: 'center',
+  },
+  dot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    borderWidth: 2,
+    borderColor: colors.accent,
+    backgroundColor: colors.surface,
+  },
+  dotEnd: {
+    backgroundColor: colors.accent,
+  },
+  connectorLine: {
+    width: 2,
+    flex: 1,
+    backgroundColor: colors.borderStrong,
+    marginVertical: spacing[1],
+  },
+  inputStack: {
+    flex: 1,
+    gap: spacing[4],
+  },
+  spots: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing[2],
   },
   footer: {
     gap: spacing[2],

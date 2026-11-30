@@ -6,8 +6,8 @@
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "zoomies",
-    "userInterfaceStyle": "dark",
-    "backgroundColor": "#101827",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#F5F7FB",
     "ios": {
       "bundleIdentifier": "com.zoomies.app",
       "supportsTablet": false
@@ -15,7 +15,7 @@
     "android": {
       "package": "com.zoomies.app",
       "adaptiveIcon": {
-        "backgroundColor": "#101827",
+        "backgroundColor": "#F5F7FB",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
@@ -26,7 +26,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#101827",
+          "backgroundColor": "#F5F7FB",
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 96
         }
@@ -35,6 +35,17 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    }
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "1c95265e-2af2-4197-901f-e713a76c342b"
+      }
+    },
+    "owner": "frieren19"
   }
 }

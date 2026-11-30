@@ -62,6 +62,17 @@ export function formatJourneyDate(value: string): string {
   return `${date.getDate()} ${MONTHS_SHORT[date.getMonth()] ?? ''}`.trim();
 }
 
+export function countLabel(count: number, singular: string, plural = `${singular}s`): string {
+  return `${count} ${count === 1 ? singular : plural}`;
+}
+
+export function departureHasPassed(date: string, time: string, now: Date = new Date()): boolean {
+  const [year, month, day] = date.split('-').map(Number);
+  const [hour, minute] = time.split(':').map(Number);
+  const when = new Date(year ?? 1970, (month ?? 1) - 1, day ?? 1, hour ?? 0, minute ?? 0);
+  return when.getTime() <= now.getTime();
+}
+
 /** "18:30" → "6:30 PM". */
 export function formatClock(value: string): string {
   const [hourRaw, minuteRaw] = value.split(':').map(Number);
@@ -100,6 +111,16 @@ export function timeAgo(iso: string, now: number = Date.now()): string {
 /** `₹250`, or "Free" when there is no contribution. */
 export function formatMoney(value?: number | null): string {
   return value == null ? 'Free' : `₹${value}`;
+}
+
+/** OPEN → "Open", and the other listing statuses in the same words. */
+export function statusWord(status: string): string {
+  if (status === 'OPEN') return 'Open';
+  if (status === 'FULL') return 'Full';
+  if (status === 'CLOSED') return 'Closed';
+  if (status === 'CANCELLED') return 'Cancelled';
+  if (status === 'COMPLETED') return 'Completed';
+  return status;
 }
 
 /** First name for greetings. */

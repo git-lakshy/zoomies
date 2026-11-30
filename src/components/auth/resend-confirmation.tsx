@@ -3,11 +3,7 @@ import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Button, Text } from '@/components/ui';
 import { spacing } from '@/constants/theme';
-import {
-  authErrorMessage,
-  getResendCooldownSeconds,
-  resendConfirmationEmail,
-} from '@/lib/auth';
+import { authErrorMessage, getResendCooldownSeconds, resendConfirmationEmail } from '@/lib/auth';
 
 export interface ResendConfirmationProps {
   email: string;
@@ -60,8 +56,7 @@ export function ResendConfirmation({ email, style, onSent }: ResendConfirmationP
     }
   };
 
-  const label =
-    cooldown > 0 ? `Resend in ${cooldown}s` : 'Resend confirmation email';
+  const label = cooldown > 0 ? `Resend in ${cooldown}s` : 'Resend confirmation email';
 
   return (
     <View style={[styles.container, style]}>

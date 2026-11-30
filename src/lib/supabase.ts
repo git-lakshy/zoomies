@@ -4,12 +4,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
 /**
- * Supabase client for Zoomies.
- *
- * Phase 3 is approved, but the project URL and anon key are supplied by the
- * owner through `.env.local`. Nothing here connects until both values exist.
- * Never put the service-role key in an EXPO_PUBLIC_* variable: Expo inlines
- * those values into the client bundle.
+ * Supabase client. Stays null until both public env values exist.
+ * Never put the service-role key in an EXPO_PUBLIC_* variable.
  */
 
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL?.trim() ?? '';

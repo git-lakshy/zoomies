@@ -10,14 +10,14 @@ Zoomies coordinates journeys. It is not a taxi operator and does not process pay
 
 ## Stack
 
-| Layer | Technology |
-|---|---|
-| Mobile | React Native 0.88 · Expo SDK 58 · TypeScript (strict) |
-| Navigation | Expo Router (typed routes) |
-| Backend | Supabase (Postgres, Auth, RLS, Realtime, Storage) — live for auth |
-| Email | Resend SMTP via Supabase Auth (confirmation links) |
-| Notifications | In-app first; Expo push in a dev build (Phase 5) |
-| Maps | Google Maps Platform — P1 |
+| Layer         | Technology                                            |
+| ------------- | ----------------------------------------------------- |
+| Mobile        | React Native 0.88 · Expo SDK 58 · TypeScript (strict) |
+| Navigation    | Expo Router (typed routes)                            |
+| Backend       | Supabase (Postgres, Auth, RLS, Realtime)              |
+| Email         | Resend SMTP via Supabase Auth (confirmation links)    |
+| Notifications | In-app first; Expo push in a dev build (Phase 5)      |
+| Maps          | Google Maps Platform — P1                             |
 
 ## Commands
 
@@ -58,28 +58,31 @@ Path alias: `@/*` → `src/*`.
 
 ## Design tokens
 
-Navy + orange, defined once in `src/constants/theme.ts`:
+Blue and white, with yellow for the strongest action. Tokens live in `src/constants/theme.ts`. The direction is in `docs/design.md`.
 
-| Token | Value |
-|---|---|
-| background | `#101827` |
-| surface | `#172235` |
-| border | `#2A374B` |
-| accent | `#F5A623` |
-| text | `#FFFFFF` |
-| textSecondary | `#AAB4C3` |
+![Zoomies](docs/showcase.png)
 
-Type: Plus Jakarta Sans (400–800). Spacing: 4pt scale. Radii: 6–999.
+| Token      | Value     |
+| ---------- | --------- |
+| background | `#F5F7FB` |
+| surface    | `#FFFFFF` |
+| border     | `#E3E7EF` |
+| accent     | `#2251E8` |
+| yellow     | `#FFC629` |
+| text       | `#13161F` |
+| danger     | `#C42B2B` |
+
+Type: Plus Jakarta Sans, SIL Open Font License 1.1. Times and prices use the same face with tabular figures.
 
 ## Phase status
 
 - [x] **Phase 0** — product, architecture and screen plan approved
 - [x] **Phase 1** — foundation, theme, UI kit, welcome screen, Android verification
-- [ ] Phase 2 — all screens with mock data (Batches A and B done; C–F remain)
-- [x] **Phase 3** — Supabase schema, RLS, auth and persistence (auth verified end-to-end; RPCs land in Phase 4)
-- [ ] Phase 4 — matching, requests, atomic seat allocation
-- [ ] Phase 5 — messaging, notifications, push dev build
-- [ ] Phase 6 — safety, security and concurrency testing
+- [x] **Phase 2** — screens. Signed-out preview uses `src/data/mock.ts`. Signed-in screens read the database.
+- [x] **Phase 3** — Supabase schema, RLS, auth
+- [x] **Phase 4** — search, requests, seat allocation
+- [x] **Phase 5** — messaging and in-app notifications. Expo push is not in this build.
+- [x] **Phase 6** — report, block, RLS and seat-race tests
 - [ ] Phase 7 — release preparation
 - [ ] Phase 8 — iOS readiness
 
@@ -92,8 +95,53 @@ Type: Plus Jakarta Sans (400–800). Spacing: 4pt scale. Radii: 6–999.
 - Only a profile with `verification_status = 'VERIFIED'` can reach the dashboard;
   unverified sessions are held on the pending screen.
 
+## Supabase
+
+Create an empty project, then from this repo:
+
+```bash
+supabase link --project-ref <project-ref>
+supabase db push
+```
+
+`db push` applies `supabase/migrations/0001_initial.sql`. That file builds the schema and inserts the DSCE college (`dsce.edu.in`) and the places list.
+
+In the project Authentication settings:
+
+- Turn email confirmation on.
+- Set the site URL.
+- Add the redirect URL `zoomies://**`.
+- Configure SMTP so confirmation mail can send.
+
+Copy the project URL and the anon key into `.env.local`:
+
+```dotenv
+EXPO_PUBLIC_SUPABASE_URL=https://<project-ref>.supabase.co
+EXPO_PUBLIC_SUPABASE_ANON_KEY=<anon-key>
+```
+
+## Local development
+
+Requires Docker and the Supabase CLI.
+
+```bash
+supabase start
+npm run seed:dev
+npm run test:db
+```
+
+`supabase start` prints a local anon key. Put it in `.env.local` with the local API URL (`http://127.0.0.1:54321`). `db reset` runs the migration and `seed.sql`.
+
+`npm run seed:dev` loads invented students, listings, requests, chats and notifications into the local database. It refuses any URL that is not localhost. Every local account uses the password `campus-ride` on `@students.zoomies.test`. Examples:
+
+- `aanya.rao.dev@students.zoomies.test`
+- `kabir.menon.dev@students.zoomies.test`
+
+A development build can show a Dev login button when both `__DEV__` is true and `EXPO_PUBLIC_DEV_LOGIN=1`. Set `EXPO_PUBLIC_DEV_LOGIN_EMAIL` and `EXPO_PUBLIC_DEV_LOGIN_PASSWORD` in `.env.local`. The fixture domain is accepted by the client only while `__DEV__` is true.
+
+`eas.json` has a `preview` profile: an Android APK with internal distribution. It uses the EAS `preview` environment, which must define `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY`. Do not set `EXPO_PUBLIC_DEV_LOGIN` there.
+
 ## Notes
 
-- No git repository is initialised in this project (by request).
 - Secrets go in `.env.local` (gitignored); see `.env.example`.
-- Launch college: Dayananda Sagar College of Engineering (`@dsce.edu.in`). College rules live in the database from Phase 3 so more colleges can be added without code changes.
+- Launch college: Dayananda Sagar College of Engineering (`@dsce.edu.in`). College rules live in the database so more colleges can be added without code changes.

@@ -3,6 +3,10 @@
 # dependencies
 node_modules/
 
+# Supabase CLI cache
+supabase/.temp/
+supabase/.branches/
+
 # Expo
 .expo/
 dist/
@@ -32,8 +36,7 @@ yarn-error.*
 
 # env files — `.env.example` is committed, real values never are
 .env
-.env.local
-.env.*.local
+.env*.local
 
 # typescript
 *.tsbuildinfo

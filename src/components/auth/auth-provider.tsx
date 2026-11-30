@@ -17,8 +17,8 @@ import {
   signUpStudent,
   type SignUpInput,
   type SignUpResult,
-  type StudentProfile,
 } from '@/lib/auth';
+import type { StudentProfile } from '@/types/domain';
 import { getSupabaseClient, supabaseConfig } from '@/lib/supabase';
 
 interface ProfileState {

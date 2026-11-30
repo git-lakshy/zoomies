@@ -11,7 +11,7 @@ const toneStyles: Record<Tone, { background: string; foreground: string }> = {
   success: { background: colors.successSoft, foreground: colors.success },
   danger: { background: colors.dangerSoft, foreground: colors.danger },
   info: { background: colors.infoSoft, foreground: colors.info },
-  warning: { background: colors.accentSoft, foreground: colors.accent },
+  warning: { background: colors.warningSoft, foreground: colors.warning },
   neutral: { background: colors.neutralSoft, foreground: colors.textSecondary },
 };
 

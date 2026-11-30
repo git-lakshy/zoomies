@@ -1,314 +1,320 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
+import { useAuth } from '@/components/auth/auth-provider';
 import { DemoStateSwitch, type DemoState } from '@/components/dev/demo-state-switch';
-import { ResultGroup } from '@/components/find-ride/result-group';
 import { TRANSPORT_OPTIONS } from '@/components/find-ride/transport-options';
 import { Screen } from '@/components/layout/screen';
-import { ListingCard } from '@/components/listing/listing-card';
+import { RideRow } from '@/components/listing/ride-row';
 import {
-  Badge,
   Button,
-  Card,
   Chip,
   EmptyState,
   ErrorState,
-  IconButton,
   LoadingState,
   OptionGroup,
   ScreenHeader,
-  Skeleton,
   Text,
   type OptionGroupOption,
 } from '@/components/ui';
-import { radius, spacing } from '@/constants/theme';
+import { foldPlace, PLACES, resolvePlace } from '@/constants/places';
+import { colors, radius, spacing } from '@/constants/theme';
 import { listings, MOCK_NOTICE, studentsById } from '@/data/mock';
-import { formatFullDate, formatJourneyDate } from '@/lib/format';
+import { formatJourneyDate } from '@/lib/format';
+import type { ListingRecord } from '@/lib/map';
+import { searchRides } from '@/lib/rides';
 import {
   buildSearchResults,
   listingMatchesTransport,
-  sortSearchResults,
   timeWindowLabel,
-  transportFilterLabel,
   type ResultSort,
   type RideSearchQuery,
-  type RideSearchResult,
   type TransportFilter,
 } from '@/lib/search';
 
-const SORT_OPTIONS: OptionGroupOption<ResultSort>[] = [
-  { value: 'MATCH', label: 'Best match', icon: 'sparkles-outline' },
-  { value: 'TIME', label: 'Soonest', icon: 'time-outline' },
-];
-
-export interface ResultsViewProps {
-  query: RideSearchQuery;
+function matchedPlace(typed: string) {
+  const trimmed = typed.trim();
+  if (!trimmed) return null;
+  const id = resolvePlace(trimmed);
+  return PLACES.find((item) => item.id === id) ?? null;
 }
 
-/**
- * Mock search results: three distinct groups, match reasons, filters, and
- * loading / empty / error states. No network call is made.
- */
-export function ResultsView({ query }: ResultsViewProps) {
+function shownPlace(typed: string): string {
+  return matchedPlace(typed)?.name ?? typed;
+}
+
+function spelledMatch(typed: string): string | null {
+  const trimmed = typed.trim();
+  const place = matchedPlace(trimmed);
+  if (!place) return null;
+  const folded = foldPlace(trimmed);
+  const known = [place.name, ...place.aliases].some((alias) => foldPlace(alias) === folded);
+  if (known) return null;
+  const codes = place.aliases
+    .filter((alias) => alias.length <= 3)
+    .map((alias) => alias.toUpperCase());
+  const suffix = codes.length > 0 ? ` (${codes.join(', ')})` : '';
+  return `You typed '${trimmed}'. Showing ${place.name}${suffix}`;
+}
+
+const SORT_OPTIONS: OptionGroupOption<ResultSort>[] = [
+  { value: 'MATCH', label: 'Best match' },
+  { value: 'TIME', label: 'Soonest' },
+];
+
+export function ResultsView({ query }: { query: RideSearchQuery }) {
   const router = useRouter();
-  const [demoState, setDemoState] = useState<DemoState>('loading');
-  const [transportFilter, setTransportFilter] = useState<TransportFilter>(query.transport);
+  const { session } = useAuth();
+  const [rows, setRows] = useState<ListingRecord[]>([]);
+  const [loading, setLoading] = useState(Boolean(session));
+  const [error, setError] = useState<string | null>(null);
+  const [demoState, setDemoState] = useState<DemoState>('ready');
+  const [transport, setTransport] = useState<TransportFilter>(query.transport);
   const [verifiedOnly, setVerifiedOnly] = useState(false);
   const [sort, setSort] = useState<ResultSort>('MATCH');
+  const [attempt, setAttempt] = useState(0);
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const {
+    origin,
+    destination,
+    date,
+    flexDays,
+    timeWindow,
+    travellers,
+    transport: queryTransport,
+    maxBudget,
+  } = query;
 
-  // Simulate a short search so the loading state is observable. If the dev
-  // switch has already moved away from loading, leave the user's choice alone.
   useEffect(() => {
+    if (!session) return;
+    let live = true;
     const timer = setTimeout(() => {
-      setDemoState((current) => (current === 'loading' ? 'ready' : current));
-    }, 700);
-    return () => clearTimeout(timer);
-  }, []);
+      setLoading(true);
+      setError(null);
+      searchRides(
+        {
+          origin,
+          destination,
+          date,
+          flexDays,
+          timeWindow,
+          travellers,
+          transport: queryTransport,
+          maxBudget,
+        },
+        { limit: 20, offset: 0 },
+      )
+        .then((found) => {
+          if (!live) return;
+          setRows(found);
+          setHasMore(found.length === 20);
+        })
+        .catch((caught) => {
+          if (live) setError(caught instanceof Error ? caught.message : 'Search failed');
+        })
+        .finally(() => {
+          if (live) setLoading(false);
+        });
+    }, 0);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [
+    session,
+    attempt,
+    origin,
+    destination,
+    date,
+    flexDays,
+    timeWindow,
+    travellers,
+    queryTransport,
+    maxBudget,
+  ]);
 
-  const rawResults = buildSearchResults(query, listings, studentsById);
-  const filteredResults = rawResults.filter((result) => {
-    if (!listingMatchesTransport(result.listing, transportFilter)) return false;
-    if (verifiedOnly) {
-      return studentsById[result.listing.creatorId]?.verificationStatus === 'VERIFIED';
-    }
-    return true;
-  });
-  const sortedResults = sortSearchResults(filteredResults, sort);
+  const preview: ListingRecord[] = session
+    ? []
+    : buildSearchResults(query, listings, studentsById).map((result) => ({
+        listing: result.listing,
+        creator: studentsById[result.listing.creatorId] ?? {
+          id: result.listing.creatorId,
+          fullName: 'Student',
+          collegeId: null,
+          verificationStatus: 'VERIFIED',
+          createdAt: result.listing.createdAt,
+        },
+        score: result.score,
+        reasons: result.reasons,
+        kind: result.kind,
+        interestCount: 0,
+        commentCount: 0,
+        viewerInterested: false,
+        hot: 0,
+      }));
 
-  const offers = sortedResults.filter((result) => result.kind === 'OFFER');
-  const lookingStudents = sortedResults.filter(
-    (result) => result.kind === 'LOOKING_STUDENT',
-  );
-  const sharedCabGroups = sortedResults.filter(
-    (result) => result.kind === 'LOOKING_GROUP',
-  );
+  const source = session ? rows : preview;
+  const visible = source
+    .filter((row) => listingMatchesTransport(row.listing, transport))
+    .filter((row) => !verifiedOnly || row.creator.verificationStatus === 'VERIFIED')
+    .slice()
+    .sort((a, b) => {
+      if (sort === 'TIME') {
+        return `${a.listing.departureDate}${a.listing.departureTime}`.localeCompare(
+          `${b.listing.departureDate}${b.listing.departureTime}`,
+        );
+      }
+      return b.score - a.score;
+    });
 
-  const total = sortedResults.length;
-  const forcedEmpty = demoState === 'empty';
-  const showEmpty = forcedEmpty || total === 0;
+  const offers = visible.filter((row) => row.kind === 'OFFER');
+  const looking = visible.filter((row) => row.kind !== 'OFFER');
+  const forcedEmpty = !session && demoState === 'empty';
 
-  function openListing(result: RideSearchResult) {
-    router.push({ pathname: '/listing/[id]', params: { id: result.listing.id } });
-  }
-
-  function editSearch() {
-    router.push('/find-ride');
-  }
+  const open = (id: string) => router.push({ pathname: '/listing/[id]', params: { id } });
 
   return (
-    <Screen scroll contentContainerStyle={styles.content}>
-      <ScreenHeader
-        title="Search results"
-        subtitle={`${formatJourneyDate(query.date)} · ${query.travellers} ${
-          query.travellers === 1 ? 'traveller' : 'travellers'
-        }`}
-        right={
-          <IconButton
-            name="create-outline"
-            accessibilityLabel="Edit search"
-            variant="ghost"
-            onPress={editSearch}
-          />
-        }
-      />
-
+    <Screen
+      scroll
+      header={
+        <ScreenHeader
+          tone="brand"
+          title={`${shownPlace(query.origin)} → ${shownPlace(query.destination)}`}
+          subtitle={`${formatJourneyDate(query.date)} · ${timeWindowLabel(query.timeWindow)}`}
+        />
+      }
+      contentContainerStyle={styles.content}
+    >
       <View style={styles.page}>
-        <Card>
-          <View style={styles.summaryTop}>
-            <View style={styles.summaryCopy}>
-              <Text variant="overline" color="muted">
-                Your search
+        <View style={styles.queryCard}>
+          <Text variant="route">
+            {shownPlace(query.origin)} → {shownPlace(query.destination)}
+          </Text>
+          {[spelledMatch(query.origin), spelledMatch(query.destination)]
+            .filter((line): line is string => line != null)
+            .map((line) => (
+              <Text key={line} variant="caption" color="secondary">
+                {line}
               </Text>
-              <Text variant="bodyStrong" numberOfLines={2} style={styles.summaryRoute}>
-                {query.origin} → {query.destination}
-              </Text>
-              <Text variant="caption" color="secondary" style={styles.summaryMeta}>
-                {formatFullDate(query.date)}
-                {query.flexDays > 0 ? ' · ±1 day' : ''} ·{' '}
-                {timeWindowLabel(query.timeWindow)} · {query.travellers}{' '}
-                {query.travellers === 1 ? 'traveller' : 'travellers'}
-              </Text>
-            </View>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Edit search"
-              onPress={editSearch}
-              hitSlop={8}
-              style={({ pressed }) => (pressed ? styles.pressed : null)}
-            >
-              <Text variant="label" color="accent">
-                Edit
-              </Text>
-            </Pressable>
-          </View>
-
-          <View style={styles.summaryBadges}>
-            <Badge
-              label={transportFilterLabel(query.transport)}
-              tone="neutral"
-              icon="car-outline"
-            />
-            {query.maxBudget != null ? (
-              <Badge label={`Up to ₹${query.maxBudget}`} tone="neutral" icon="cash-outline" />
-            ) : null}
-            {query.flexDays > 0 ? (
-              <Badge label="Flexible dates" tone="neutral" icon="calendar-outline" />
-            ) : null}
-          </View>
-        </Card>
-
-        {demoState === 'loading' ? (
-          <View style={styles.section}>
-            <Card padded={false}>
-              <LoadingState label="Searching rides, students and shared-cab groups…" />
-            </Card>
-            {[0, 1].map((index) => (
-              <Card key={index}>
-                <View style={styles.skeletonTop}>
-                  <Skeleton width={80} height={22} borderRadius={radius.full} />
-                  <Skeleton width={54} height={22} borderRadius={radius.full} />
-                </View>
-                <Skeleton width="72%" height={16} style={styles.skeletonGap} />
-                <Skeleton width="55%" height={14} style={styles.skeletonGapSmall} />
-                <Skeleton width="88%" height={14} style={styles.skeletonGapSmall} />
-                <Skeleton width="40%" height={14} style={styles.skeletonGapSmall} />
-              </Card>
             ))}
-          </View>
+        </View>
+        {!session ? (
+          <Text variant="caption" color="muted">
+            {MOCK_NOTICE}
+          </Text>
+        ) : null}
+        <OptionGroup
+          label="Transport"
+          options={TRANSPORT_OPTIONS}
+          value={transport}
+          onChange={setTransport}
+        />
+        <OptionGroup label="Sort" options={SORT_OPTIONS} value={sort} onChange={setSort} />
+        <Chip
+          label="Verified only"
+          selected={verifiedOnly}
+          onPress={() => setVerifiedOnly((current) => !current)}
+        />
+
+        {session && loading ? <LoadingState label="Searching the board…" /> : null}
+        {session && error ? (
+          <ErrorState
+            title="Search failed"
+            message={error}
+            onRetry={() => setAttempt((current) => current + 1)}
+          />
+        ) : null}
+        {!session && demoState === 'offline' ? (
+          <ErrorState
+            title="You're offline"
+            message="The preview needs a connection on this device."
+            onRetry={() => setDemoState('ready')}
+          />
+        ) : null}
+        {!session && demoState === 'loading' ? <LoadingState label="Searching…" /> : null}
+
+        {forcedEmpty || (!loading && !error && visible.length === 0 && demoState === 'ready') ? (
+          <EmptyState
+            title="No rides on that search"
+            message="Widen the time, or post that you need a seat."
+            actionLabel="Post a request"
+            onAction={() => router.push('/looking-for-ride')}
+          />
         ) : null}
 
-        {demoState === 'offline' ? (
-          <Card padded={false}>
-            <ErrorState
-              title="Couldn't load results"
-              message="Check your connection and try again. This is a mock search — nothing was lost."
-              onRetry={() => setDemoState('ready')}
-            />
-          </Card>
-        ) : null}
-
-        {demoState !== 'loading' && demoState !== 'offline' ? (
+        {!loading &&
+        !error &&
+        !forcedEmpty &&
+        demoState !== 'offline' &&
+        demoState !== 'loading' ? (
           <>
-            <Card>
-              <View style={styles.filtersHeader}>
-                <Text variant="h3">Filters</Text>
-                <Text variant="caption" color="muted">
-                  {total} of {rawResults.length} matches
-                </Text>
-              </View>
-
-              <View style={styles.filterStack}>
-                <OptionGroup
-                  label="Transport"
-                  options={TRANSPORT_OPTIONS}
-                  value={transportFilter}
-                  onChange={setTransportFilter}
-                />
-                <OptionGroup
-                  label="Sort by"
-                  options={SORT_OPTIONS}
-                  value={sort}
-                  onChange={setSort}
-                />
-                <Chip
-                  label="Verified students only"
-                  icon="shield-checkmark-outline"
-                  selected={verifiedOnly}
-                  onPress={() => setVerifiedOnly((current) => !current)}
-                />
-              </View>
-            </Card>
-
-            {showEmpty ? (
-              <View style={styles.emptyWrap}>
-                <Card padded={false}>
-                  <EmptyState
-                    icon="compass-outline"
-                    title="No matches for this search"
-                    message="Try another date, a broader time window, or any transport. You can also post a request so students can find you."
-                    actionLabel="Edit search"
-                    onAction={editSearch}
-                  />
-                </Card>
-                <Button
-                  label="Post a request instead"
-                  variant="secondary"
-                  onPress={() => router.push('/looking-for-ride')}
-                />
-              </View>
-            ) : (
-              <View style={styles.groups}>
-                <ResultGroup
-                  title="Rides with seats"
-                  subtitle="Students offering transport. The host approves every request."
-                  icon="car-sport-outline"
-                  tone="accent"
-                  count={offers.length}
-                  emptyMessage="No ride offers have enough seats for this search."
-                >
-                  {offers.map((result) => (
-                    <ListingCard
-                      key={result.listing.id}
-                      listing={result.listing}
-                      creator={studentsById[result.listing.creatorId]}
-                      matchScore={result.score}
-                      matchReasons={result.reasons}
-                      onPress={() => openListing(result)}
-                    />
-                  ))}
-                </ResultGroup>
-
-                <ResultGroup
-                  title="Students looking"
-                  subtitle="Other students seeking a ride. Not a confirmed ride — coordinate first."
-                  icon="people-outline"
-                  tone="info"
-                  count={lookingStudents.length}
-                  emptyMessage="No individual students are looking on this route yet."
-                >
-                  {lookingStudents.map((result) => (
-                    <ListingCard
-                      key={result.listing.id}
-                      listing={result.listing}
-                      creator={studentsById[result.listing.creatorId]}
-                      matchScore={result.score}
-                      matchReasons={result.reasons}
-                      onPress={() => openListing(result)}
-                    />
-                  ))}
-                </ResultGroup>
-
-                <ResultGroup
-                  title="Potential shared-cab groups"
-                  subtitle="Students open to splitting a cab. A suggestion only — not a confirmed ride."
-                  icon="people-circle-outline"
-                  tone="info"
-                  count={sharedCabGroups.length}
-                  emptyMessage="No shared-cab groups match yet."
-                  dashed
-                >
-                  {sharedCabGroups.map((result) => (
-                    <ListingCard
-                      key={result.listing.id}
-                      listing={result.listing}
-                      creator={studentsById[result.listing.creatorId]}
-                      matchScore={result.score}
-                      matchReasons={result.reasons}
-                      onPress={() => openListing(result)}
-                    />
-                  ))}
-                </ResultGroup>
-              </View>
-            )}
+            <Text variant="label">Seats on offer · {offers.length}</Text>
+            {offers.map((row) => (
+              <RideRow
+                key={row.listing.id}
+                listing={row.listing}
+                name={row.creator.fullName}
+                score={row.score}
+                detail={row.reasons[0]}
+                onPress={() => open(row.listing.id)}
+              />
+            ))}
+            <Text variant="label" style={styles.group}>
+              Also looking · {looking.length}
+            </Text>
+            {looking.map((row) => (
+              <RideRow
+                key={row.listing.id}
+                listing={row.listing}
+                name={row.creator.fullName}
+                score={row.score}
+                detail={row.reasons[0]}
+                onPress={() => open(row.listing.id)}
+              />
+            ))}
+            <View style={styles.cab}>
+              <Text variant="label">Possible shared cab</Text>
+              <Text variant="bodySm" color="secondary">
+                No seat is booked until someone agrees.
+              </Text>
+              <Button
+                label="Post that you need a seat"
+                variant="secondary"
+                size="sm"
+                fullWidth={false}
+                onPress={() =>
+                  router.push({
+                    pathname: '/looking-for-ride',
+                    params: { origin: query.origin, destination: query.destination },
+                  })
+                }
+              />
+            </View>
+            {session && hasMore ? (
+              <Button
+                label="More results"
+                variant="secondary"
+                loading={loadingMore}
+                onPress={() => {
+                  setLoadingMore(true);
+                  searchRides(query, { limit: 20, offset: rows.length })
+                    .then((found) => {
+                      setRows((current) => [...current, ...found]);
+                      setHasMore(found.length === 20);
+                    })
+                    .catch((caught) => {
+                      setError(caught instanceof Error ? caught.message : 'Search failed');
+                    })
+                    .finally(() => setLoadingMore(false));
+                }}
+              />
+            ) : null}
           </>
         ) : null}
 
-        {__DEV__ ? <DemoStateSwitch value={demoState} onChange={setDemoState} /> : null}
-
-        <Text variant="caption" color="muted" align="center" style={styles.notice}>
-          {MOCK_NOTICE}
-        </Text>
+        {!session && __DEV__ ? <DemoStateSwitch value={demoState} onChange={setDemoState} /> : null}
       </View>
     </Screen>
   );
@@ -316,67 +322,30 @@ export function ResultsView({ query }: ResultsViewProps) {
 
 const styles = StyleSheet.create({
   content: {
-    paddingTop: spacing[3],
     paddingBottom: spacing[10],
   },
   page: {
-    gap: spacing[4],
-    paddingTop: spacing[3],
-  },
-  summaryTop: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
     gap: spacing[3],
-  },
-  summaryCopy: {
-    flex: 1,
-  },
-  summaryRoute: {
-    marginTop: spacing[1],
-  },
-  summaryMeta: {
-    marginTop: spacing[1],
-  },
-  summaryBadges: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing[2],
     marginTop: spacing[3],
   },
-  pressed: {
-    opacity: 0.7,
-  },
-  filtersHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing[3],
-    marginBottom: spacing[4],
-  },
-  filterStack: {
-    gap: spacing[4],
-  },
-  section: {
-    gap: spacing[3],
-  },
-  groups: {
-    gap: spacing[6],
-  },
-  emptyWrap: {
-    gap: spacing[3],
-  },
-  skeletonTop: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    gap: spacing[2],
-  },
-  skeletonGap: {
+  group: {
     marginTop: spacing[4],
   },
-  skeletonGapSmall: {
-    marginTop: spacing[2],
+  queryCard: {
+    gap: spacing[1],
+    padding: spacing[4],
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.lg,
+    backgroundColor: colors.surface,
   },
-  notice: {
-    paddingHorizontal: spacing[4],
+  cab: {
+    gap: spacing[2],
+    marginTop: spacing[4],
+    padding: spacing[4],
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: colors.borderStrong,
+    borderRadius: radius.lg,
   },
 });

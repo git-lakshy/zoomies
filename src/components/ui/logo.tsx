@@ -4,7 +4,7 @@ import { APP } from '@/constants/config';
 import { colors, fonts } from '@/constants/theme';
 
 export interface LogoProps {
-  /** Size of the orange square mark in px. */
+  /** Size of the mark in px. */
   size?: number;
   showWordmark?: boolean;
   showTagline?: boolean;
@@ -12,8 +12,7 @@ export interface LogoProps {
 }
 
 /**
- * Brand mark: orange rounded square with a bold Z.
- * Wordmark and tagline are opt-in so the mark can be used alone (splash, header).
+ * Brand mark: blue rounded square with a bold Z.
  */
 export function Logo({
   size = 80,
@@ -67,9 +66,7 @@ export function Logo({
           {APP.name}
         </RNText>
       ) : null}
-      {showTagline ? (
-        <RNText style={styles.tagline}>{APP.tagline}</RNText>
-      ) : null}
+      {showTagline ? <RNText style={styles.tagline}>{APP.tagline}</RNText> : null}
     </View>
   );
 }
@@ -86,7 +83,7 @@ const styles = StyleSheet.create({
   wordmark: {
     marginTop: 18,
     fontFamily: fonts.extrabold,
-    letterSpacing: -1.8,
+    letterSpacing: -0.6,
     color: colors.text,
     includeFontPadding: false,
   },

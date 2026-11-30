@@ -1,89 +1,46 @@
-# Supabase — Zoomies backend
+# Supabase
 
-**Status: live.** Project `wvcocqtfwdsljxclutjd` exists; `migrations/0001_core_schema.sql`
-and `seed.sql` are applied. Auth is verified end-to-end: sign-up, Resend
-confirmation email, the `UNVERIFIED → VERIFIED` trigger, login, session persistence
-and sign-out. The anon/publishable key lives only in git-ignored `.env.local`; the
-service-role key is never used in the app.
+The schema is one migration, `migrations/0001_initial.sql`. It creates the tables, functions, RLS, grants, triggers, and the realtime publication for messages and notifications. `pg_trgm` and `unaccent` live in the `extensions` schema. The migration also inserts the DSCE college row (`dsce.edu.in`) and the campus places list.
 
-**Applied configuration**
+`seed.sql` inserts the same college row for a local reset. `seed.dev.sql` is invented local students and rides. It is not part of `db push`.
 
-- Custom SMTP: Resend, sending domain `auth.lilratstudios.in`, sender
-  `noreply@auth.lilratstudios.in`.
-- "Confirm email" is **ON** and must stay ON.
-- Site URL: being changed by the owner to `https://lilratstudios.in/`.
-  `zoomies://**` stays in Redirect URLs for a future dev build.
-- College seed: Dayananda Sagar College of Engineering, `dsce.edu.in`, `ACTIVE`.
+## New project
 
-## Files
+1. Create an empty Supabase project.
+2. From this repo:
 
-| File | Purpose |
-|---|---|
-| `migrations/0001_core_schema.sql` | Colleges, profiles, OFFER/LOOKING listings, join requests, ride-member seat ledger, RLS, auth triggers. |
-| `seed.sql` | Initial DSCE college row and approved email domain. |
-
-Messaging, notifications, reports, blocks, listing events, and device tokens are
-intentionally **not** in the first migration. They arrive in later, smaller
-migrations.
-
-## Applying changes
-
-The first migration is already applied. **Do not re-run it.** Future schema changes
-must be new files in `migrations/` and pushed with:
-
-```powershell
-# Run from C:\dev\zoomies
-npx supabase login
-npx supabase link --project-ref wvcocqtfwdsljxclutjd
-npx supabase db push
+```bash
+supabase link --project-ref <project-ref>
+supabase db push
 ```
 
-Never edit an applied migration; add a new one instead. Changing Auth or SMTP
-settings needs the owner's approval.
-
-## Configuration
-
-Copy `.env.example` to `.env.local` and fill in the two public values:
+3. In Authentication:
+   - Turn on email confirmation.
+   - Set the site URL.
+   - Add `zoomies://**` to the redirect URLs.
+   - Set the custom SMTP server for confirmation mail.
+4. Put the project URL and the anon key in `.env.local`:
 
 ```dotenv
 EXPO_PUBLIC_SUPABASE_URL=https://<project-ref>.supabase.co
 EXPO_PUBLIC_SUPABASE_ANON_KEY=<anon-key>
 ```
 
-`src/lib/supabase.ts` returns `null` from `getSupabaseClient()` while either value
-is missing, so the app still runs in demo mode. `requireSupabaseClient()` throws a
-clear configuration error for auth calls that cannot run offline.
+The service-role key stays out of the app and out of any `EXPO_PUBLIC_*` variable.
 
-## Security rules already encoded
+## Local
 
-- RLS is enabled on every table; there are no permissive fallback policies.
-- Profiles are readable only by their owner or students at the same college.
-- Only verified students can create listings or request to join one.
-- Only the listing creator can update a listing.
-- Join requests are readable only by the requester or the host.
-- The client can cancel its own pending request; approvals must use a future
-  transactional RPC.
-- `ride_members` is the authoritative seat ledger and has **no client write
-  policy**.
-- Auth triggers set `verification_status`; the client cannot change identity or
-  verification fields on its profile.
-- The service-role key must never be placed in an `EXPO_PUBLIC_*` variable.
+```bash
+supabase start
+npm run seed:dev
+npm run test:db
+```
 
-## Decisions confirmed by the owner
+`supabase start` prints the local API URL (`http://127.0.0.1:54321`) and anon key. `db reset` runs the migration and `seed.sql`. `npm run seed:dev` loads `seed.dev.sql` and refuses any URL that is not localhost. Local accounts use the password `campus-ride` on `@students.zoomies.test`.
 
-- **Browsing is verified-only.** Unverified users can see their own profile, but
-  cannot read listings or other students' profiles.
-- **Listings may be edited after requests arrive.** The creator update policy stays;
-  seat/status locking and concurrency rules belong to Phase 4 RPCs.
-- **Text locations are enough for the MVP.** Latitude/longitude columns remain
-  nullable for a later map feature.
-- **DSCE only for now.** Active college rows are publicly readable so sign-up can
-  resolve the college from the email domain before login. No multi-college picker
-  is needed yet.
+## Access
 
-## Still to decide with the owner
-
-- Whether listings can change `listing_type`/`transport_type` after requests (the
-  current update policy allows it; Phase 4 should lock anything that would break
-  existing requests).
-- Seat-allocation RPC design and the listing status transition matrix (Phase 4).
+- RLS is on for every table.
+- A student reads their own profile. Other students are read through `student_cards`, which hides email.
+- Listings, requests, and seats go through the SQL functions. `ride_members` has no client write policy.
+- Auth triggers set verification. The client cannot change identity or verification fields.

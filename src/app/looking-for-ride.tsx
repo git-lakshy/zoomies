@@ -1,12 +1,5 @@
-import { ComingSoon } from '@/components/dev/coming-soon';
+import { PostWizard } from '@/components/listing/post-wizard';
 
 export default function LookingForRideScreen() {
-  return (
-    <ComingSoon
-      title="Looking for a ride"
-      batch="Batch C"
-      description="The multi-step request wizard, travellers, budget and review step arrive in Batch C."
-      icon="people-outline"
-    />
-  );
+  return <PostWizard mode="looking" />;
 }

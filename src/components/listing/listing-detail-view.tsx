@@ -25,7 +25,13 @@ import {
 } from '@/constants/listing';
 import { colors, radius, spacing } from '@/constants/theme';
 import { MOCK_NOTICE } from '@/data/mock';
-import { firstName, formatClock, formatFullDate, formatJourneyDate, formatMoney } from '@/lib/format';
+import {
+  firstName,
+  formatClock,
+  formatFullDate,
+  formatJourneyDate,
+  formatMoney,
+} from '@/lib/format';
 import type { StudentProfile, TravelListing } from '@/types/domain';
 import type { IconName } from '@/types/ui';
 
@@ -55,7 +61,9 @@ function suffix(year: number): string {
 function studyLine(student?: StudentProfile): string {
   if (!student) return `${APP.launchCollege.shortName} student`;
   const year = student.year ? `${student.year}${suffix(student.year)} year` : null;
-  return [year, student.course].filter(Boolean).join(' · ') || `${APP.launchCollege.shortName} student`;
+  return (
+    [year, student.course].filter(Boolean).join(' · ') || `${APP.launchCollege.shortName} student`
+  );
 }
 
 /**
@@ -65,11 +73,7 @@ function studyLine(student?: StudentProfile): string {
  * Join requests and messaging belong to later batches, so the primary action
  * shows a clearly labelled preview instead of pretending to send anything.
  */
-export function ListingDetailView({
-  listing,
-  creator,
-  isCurrentUser,
-}: ListingDetailViewProps) {
+export function ListingDetailView({ listing, creator, isCurrentUser }: ListingDetailViewProps) {
   const router = useRouter();
   const [preview, setPreview] = useState<string | null>(null);
 
@@ -91,7 +95,7 @@ export function ListingDetailView({
   const isOffer = listing.listingType === 'OFFER';
   const typeMeta = listingTypeMeta[listing.listingType];
   const statusMeta = listingStatusMeta[listing.status];
-  const edgeColor = isOffer ? colors.accent : colors.info;
+  const edgeColor = isOffer ? colors.offer : colors.looking;
   const creatorName = creator?.fullName ?? 'this student';
 
   const transportLabel = isOffer
@@ -111,9 +115,7 @@ export function ListingDetailView({
     : `${listing.travellerCount} ${listing.travellerCount === 1 ? 'traveller' : 'travellers'}`;
 
   const flexibilityValue =
-    listing.flexibilityMinutes > 0
-      ? `±${listing.flexibilityMinutes} min`
-      : 'Fixed time';
+    listing.flexibilityMinutes > 0 ? `±${listing.flexibilityMinutes} min` : 'Fixed time';
 
   function ctaConfig(listing: TravelListing): CtaConfig {
     if (isCurrentUser) {
@@ -122,7 +124,7 @@ export function ListingDetailView({
         disabled: false,
         variant: 'secondary',
         icon: 'settings-outline',
-        preview: `Host tools and My Rides arrive in Batch D. Nothing has changed.`,
+        preview: 'Log in to manage this ride. Nothing was sent from the preview.',
       };
     }
 
@@ -133,9 +135,7 @@ export function ListingDetailView({
           disabled: false,
           variant: 'primary',
           icon: 'person-add-outline',
-          preview: `Preview only — join requests arrive in Batch D. No request has been sent to ${firstName(
-            creatorName,
-          )}.`,
+          preview: `Log in to request a seat from ${firstName(creatorName)}. Nothing was sent.`,
         };
       }
       if (listing.status === 'FULL' || listing.seatsAvailable === 0) {
@@ -180,8 +180,7 @@ export function ListingDetailView({
         disabled: false,
         variant: 'secondary',
         icon: 'chatbubbles-outline',
-        preview:
-          'Messaging arrives in Batch E. This is a suggestion, not a confirmed ride. Nothing has been sent.',
+        preview: 'Log in to coordinate. This is not a confirmed ride, and nothing was sent.',
       };
     }
 
@@ -259,9 +258,7 @@ export function ListingDetailView({
               <Text variant="overline" style={{ color: edgeColor }}>
                 {typeMeta.label}
               </Text>
-              <Text variant="h2">
-                {isOffer ? 'Seats are available' : 'Looking for a ride'}
-              </Text>
+              <Text variant="h2">{isOffer ? 'Seats are available' : 'Looking for a ride'}</Text>
             </View>
           </View>
           <Text variant="bodySm" color="secondary" style={styles.bannerText}>
@@ -358,7 +355,12 @@ export function ListingDetailView({
 
         <Card>
           <View style={styles.creatorRow}>
-            <Avatar name={creator?.fullName} uri={creator?.avatarUrl} size={52} ring={isCurrentUser} />
+            <Avatar
+              name={creator?.fullName}
+              uri={creator?.avatarUrl}
+              size={52}
+              ring={isCurrentUser}
+            />
             <View style={styles.creatorCopy}>
               <View style={styles.creatorNameRow}>
                 <Text variant="h3" numberOfLines={1} style={styles.creatorName}>
@@ -375,11 +377,7 @@ export function ListingDetailView({
                 ) : (
                   <Badge label="Verification unknown" tone="neutral" />
                 )}
-                <Badge
-                  label={APP.launchCollege.shortName}
-                  tone="neutral"
-                  icon="school-outline"
-                />
+                <Badge label={APP.launchCollege.shortName} tone="neutral" icon="school-outline" />
               </View>
             </View>
           </View>
@@ -431,8 +429,8 @@ export function ListingDetailView({
           <View style={styles.safetyRow}>
             <Ionicons name="shield-checkmark-outline" size={18} color={colors.success} />
             <Text variant="caption" color="secondary" style={styles.safetyText}>
-              Zoomies coordinates students and processes no payments. Confirm the pickup
-              point and contribution directly with the host.
+              Zoomies coordinates students and processes no payments. Confirm the pickup point and
+              contribution directly with the host.
             </Text>
           </View>
         </Card>
@@ -494,9 +492,9 @@ const styles = StyleSheet.create({
     paddingVertical: spacing[1],
   },
   dot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
+    width: spacing[2],
+    height: spacing[2],
+    borderRadius: radius.sm,
   },
   dotHollow: {
     backgroundColor: colors.transparent,

@@ -70,9 +70,9 @@ export default function UiKitScreen() {
   const [password, setPassword] = useState('');
   const [notes, setNotes] = useState('');
   const [search, setSearch] = useState('');
-  const [transportDemo, setTransportDemo] = useState<
-    'ANY' | 'PERSONAL_VEHICLE' | 'SHARED_CAB'
-  >('ANY');
+  const [transportDemo, setTransportDemo] = useState<'ANY' | 'PERSONAL_VEHICLE' | 'SHARED_CAB'>(
+    'ANY',
+  );
   const [travellersDemo, setTravellersDemo] = useState(1);
   const [flexDemo, setFlexDemo] = useState(true);
 
@@ -364,7 +364,11 @@ export default function UiKitScreen() {
           <Card tone="accent">
             <View style={styles.row}>
               <Badge label="Looking for a ride" tone="info" icon="people-outline" />
-              <Badge label="Not a confirmed ride" tone="warning" icon="information-circle-outline" />
+              <Badge
+                label="Not a confirmed ride"
+                tone="warning"
+                icon="information-circle-outline"
+              />
             </View>
             <Text variant="h3" style={styles.cardTitle}>
               2 students → Bengaluru City Railway

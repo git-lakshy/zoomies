@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router';
 import type { ReactNode } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { layout } from '@/constants/theme';
+import { colors, layout, spacing } from '@/constants/theme';
 
 import { IconButton } from './icon-button';
 import { Text } from './text';
@@ -13,6 +13,7 @@ export interface ScreenHeaderProps {
   right?: ReactNode;
   showBack?: boolean;
   onBack?: () => void;
+  tone?: 'plain' | 'brand';
   style?: StyleProp<ViewStyle>;
 }
 
@@ -22,35 +23,37 @@ export function ScreenHeader({
   right,
   showBack = true,
   onBack,
+  tone = 'plain',
   style,
 }: ScreenHeaderProps) {
   const router = useRouter();
+  const brand = tone === 'brand';
 
   return (
-    <View style={[styles.row, style]}>
-      <View style={styles.side}>
-        {showBack ? (
+    <View style={[styles.row, brand ? styles.brand : null, style]}>
+      {showBack ? (
+        <View style={styles.side}>
           <IconButton
             name="chevron-back"
-            variant="ghost"
+            variant={brand ? 'inverse' : 'ghost'}
             accessibilityLabel="Go back"
             onPress={onBack ?? (() => router.back())}
           />
-        ) : null}
-      </View>
+        </View>
+      ) : null}
       <View style={styles.center}>
         {title ? (
-          <Text variant="h3" align="center" numberOfLines={1}>
+          <Text variant="h3" color={brand ? 'inverse' : 'primary'} numberOfLines={1}>
             {title}
           </Text>
         ) : null}
         {subtitle ? (
-          <Text variant="caption" color="muted" align="center" numberOfLines={1}>
+          <Text variant="caption" color={brand ? 'inverse' : 'muted'} numberOfLines={1}>
             {subtitle}
           </Text>
         ) : null}
       </View>
-      <View style={[styles.side, styles.right]}>{right}</View>
+      {right ? <View style={[styles.side, styles.right]}>{right}</View> : null}
     </View>
   );
 }
@@ -61,6 +64,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     minHeight: layout.minTouchTarget + 12,
   },
+  brand: {
+    backgroundColor: colors.accent,
+    paddingHorizontal: layout.screenPadding,
+    paddingVertical: spacing[2],
+  },
   side: {
     width: layout.minTouchTarget,
     alignItems: 'flex-start',
@@ -70,6 +78,6 @@ const styles = StyleSheet.create({
   },
   center: {
     flex: 1,
-    alignItems: 'center',
+    alignItems: 'flex-start',
   },
 });

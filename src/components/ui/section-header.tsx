@@ -54,6 +54,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: spacing[3],
+    paddingTop: spacing[2],
+    marginBottom: spacing[1],
   },
   copy: {
     flex: 1,

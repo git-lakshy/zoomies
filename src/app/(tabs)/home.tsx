@@ -1,286 +1,566 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { useAuth } from '@/components/auth/auth-provider';
 import { DemoStateSwitch, type DemoState } from '@/components/dev/demo-state-switch';
 import { ActivityRow } from '@/components/home/activity-row';
-import { QuickActionCard } from '@/components/home/quick-action-card';
-import { UpcomingJourneyCard } from '@/components/home/upcoming-journey-card';
 import { Screen } from '@/components/layout/screen';
-import { ListingCard } from '@/components/listing/listing-card';
+import { RideRow } from '@/components/listing/ride-row';
 import {
   Avatar,
+  Button,
   Card,
+  ConfirmDialog,
   Divider,
   EmptyState,
   ErrorState,
   IconButton,
   LoadingState,
+  SkeletonRows,
   SectionHeader,
-  Skeleton,
   Text,
 } from '@/components/ui';
 import { APP } from '@/constants/config';
-import { colors, radius, spacing } from '@/constants/theme';
+import { colors, layout, radius, spacing } from '@/constants/theme';
 import {
   activity,
   currentUser,
-  currentUserId,
   getCreator,
-  getListing,
-  getPendingRequestCount,
-  getUpcomingJourneys,
+  listings,
   MOCK_NOTICE,
-  suggestedMatches,
   unreadNotificationCount,
 } from '@/data/mock';
-import { firstName, formatLongDate } from '@/lib/format';
-import type { MatchSuggestion, StudentProfile, TravelListing } from '@/types/domain';
-
-interface SuggestionView {
-  match: MatchSuggestion;
-  listing: TravelListing;
-  creator?: StudentProfile;
-}
-
-/** Resolve mock match records to full listings, skipping anything missing. */
-const suggestionViews: SuggestionView[] = suggestedMatches.reduce<SuggestionView[]>(
-  (accumulator, match) => {
-    const listing = getListing(match.listingId);
-    if (!listing) return accumulator;
-    accumulator.push({ match, listing, creator: getCreator(listing) });
-    return accumulator;
-  },
-  [],
-);
+import {
+  countLabel,
+  departureHasPassed,
+  firstName,
+  formatClock,
+  formatJourneyDate,
+  formatLongDate,
+  formatMoney,
+  statusWord,
+} from '@/lib/format';
+import { groupNotes } from '@/lib/notes';
+import type { ListingRecord } from '@/lib/map';
+import {
+  loadListingsByIds,
+  loadMyMemberships,
+  loadMyRequests,
+  loadNotifications,
+  loadOwnedListings,
+  loadInbox,
+  loadStudents,
+  respondToRequest,
+  suggestMatches,
+  type NoteRow,
+  type RideRequestRow,
+} from '@/lib/rides';
+import type { StudentProfile, TravelListing } from '@/types/domain';
 
 export default function HomeScreen() {
+  const { session } = useAuth();
+  if (!session) return <PreviewHome />;
+  return <LiveHome />;
+}
+
+function LiveHome() {
   const router = useRouter();
   const { profile } = useAuth();
-  const [demoState, setDemoState] = useState<DemoState>('ready');
+  const [owned, setOwned] = useState<TravelListing[]>([]);
+  const [joined, setJoined] = useState<TravelListing[]>([]);
+  const [suggestions, setSuggestions] = useState<ListingRecord[]>([]);
+  const [notes, setNotes] = useState<NoteRow[]>([]);
+  const [requests, setRequests] = useState<RideRequestRow[]>([]);
+  const [people, setPeople] = useState<Record<string, StudentProfile>>({});
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [declineId, setDeclineId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
-  const journeys = getUpcomingJourneys(currentUserId);
-  const offline = demoState === 'offline';
-  // Signed-in students see their real name; demo mode keeps the mock persona.
-  const displayName = profile?.full_name ?? currentUser.fullName;
-  const firstNameOnly = firstName(displayName);
+  const load = useCallback(
+    async (quiet?: boolean) => {
+      if (!profile) return;
+      if (quiet !== true) setLoading(true);
+      setError(null);
+      try {
+        const [mine, memberships, inboxNotes, incoming] = await Promise.all([
+          loadOwnedListings(profile.id),
+          loadMyMemberships(profile.id),
+          loadNotifications(),
+          loadMyRequests(),
+        ]);
+        const active = memberships.filter((row) => row.status === 'ACTIVE');
+        const joinedListings = await loadListingsByIds(active.map((row) => row.listingId));
+        const ownedIds = new Set(mine.map((listing) => listing.id));
+        const pending = incoming.filter(
+          (row) => row.status === 'PENDING' && ownedIds.has(row.listingId),
+        );
+        const students = await loadStudents(pending.map((row) => row.requesterId));
+        const seed = mine.find((listing) => listing.status === 'OPEN') ?? joinedListings[0];
+        const suggested = seed ? await suggestMatches(seed.id).catch(() => []) : [];
+        setOwned(mine);
+        setJoined(joinedListings);
+        setSuggestions(suggested.slice(0, 3));
+        setNotes(inboxNotes);
+        setRequests(pending);
+        setPeople(Object.fromEntries(students.map((person) => [person.id, person])));
+      } catch (caught) {
+        setError(caught instanceof Error ? caught.message : 'Could not load home');
+      } finally {
+        setLoading(false);
+      }
+    },
+    [profile],
+  );
+
+  useEffect(() => {
+    const timer = setTimeout(load, 0);
+    return () => clearTimeout(timer);
+  }, [load]);
+
+  const inFlight = useRef(false);
+  const decide = async (id: string, approve: boolean) => {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setBusy(id);
+    setActionError(null);
+    try {
+      await respondToRequest(id, approve);
+      setDeclineId(null);
+      await load(true);
+    } catch (caught) {
+      setActionError(caught instanceof Error ? caught.message : 'Could not update that request');
+    } finally {
+      inFlight.current = false;
+      setBusy(null);
+    }
+  };
+
+  const upcoming = [...owned, ...joined]
+    .filter(
+      (listing) =>
+        ['OPEN', 'FULL', 'CLOSED'].includes(listing.status) &&
+        !departureHasPassed(listing.departureDate, listing.departureTime),
+    )
+    .sort((a, b) =>
+      `${a.departureDate}${a.departureTime}`.localeCompare(`${b.departureDate}${b.departureTime}`),
+    );
+  const next = upcoming[0];
+  const unread = notes.filter((note) => !note.readAt).length;
+  const latest = groupNotes(notes).slice(0, 4);
 
   return (
-    <Screen scroll edges={['top']} contentContainerStyle={styles.content}>
-      <View style={styles.page}>
-        <View style={styles.header}>
-          <View style={styles.headerCopy}>
-            <Text variant="overline" color="muted" numberOfLines={1}>
-              {APP.launchCollege.shortName} · {formatLongDate()}
-            </Text>
-            <Text variant="h2" numberOfLines={1} style={styles.greeting}>
-              Hey, {firstNameOnly}
-            </Text>
-            <Text variant="bodySm" color="secondary">
-              Where are you headed today?
-            </Text>
-          </View>
-
-          <View style={styles.headerActions}>
-            <View>
-              <IconButton
-                name="notifications-outline"
-                accessibilityLabel={
-                  unreadNotificationCount > 0
-                    ? `Notifications, ${unreadNotificationCount} unread`
-                    : 'Notifications'
-                }
-                onPress={() => router.push('/notifications')}
-              />
-              {unreadNotificationCount > 0 ? <View style={styles.notificationDot} /> : null}
-            </View>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Open your profile"
-              onPress={() => router.push('/(tabs)/profile')}
-              hitSlop={6}
-            >
-              <Avatar name={displayName} size={44} ring uri={currentUser.avatarUrl} />
-            </Pressable>
-          </View>
-        </View>
-
-        <View style={styles.section}>
-          <View style={styles.actionsRow}>
-            <QuickActionCard
-              title="Find a ride"
-              subtitle="See who's going your way"
-              icon="search-outline"
-              tone="info"
-              onPress={() => router.push('/find-ride')}
-              disabled={offline}
-            />
-            <QuickActionCard
-              title="Offer a ride"
-              subtitle="Share your empty seats"
-              icon="car-sport-outline"
-              tone="accent"
-              onPress={() => router.push('/offer-ride')}
-              disabled={offline}
-            />
-          </View>
-
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Post a request looking for a ride"
-            onPress={() => router.push('/looking-for-ride')}
-            disabled={offline}
-            style={({ pressed }) => [
-              styles.requestLink,
-              offline ? { opacity: 0.45 } : pressed ? { opacity: 0.75 } : null,
-            ]}
-          >
-            <Ionicons
-              name="people-outline"
-              size={17}
-              color={offline ? colors.textMuted : colors.info}
-            />
-            <Text variant="label" color={offline ? 'muted' : 'primary'} style={styles.requestText}>
-              Looking for a ride? Post a request
-            </Text>
-            <Ionicons name="chevron-forward" size={15} color={colors.textMuted} />
-          </Pressable>
-        </View>
-
-        {demoState === 'loading' ? (
+    <Screen
+      scroll
+      edges={['top']}
+      header={
+        <Header name={profile?.fullName ?? 'there'} unread={unread} avatar={profile?.avatarUrl} />
+      }
+      contentContainerStyle={styles.content}
+      refreshing={refreshing}
+      onRefresh={() => {
+        setRefreshing(true);
+        load(true).finally(() => setRefreshing(false));
+      }}
+    >
+      <Actions />
+      {loading ? <SkeletonRows /> : null}
+      {error ? <ErrorState title="Could not load home" message={error} onRetry={load} /> : null}
+      {!loading && !error ? (
+        <>
           <View style={styles.section}>
-            <SectionHeader title="Suggested for you" subtitle="Finding students on your route…" />
-            <View style={styles.stack}>
-              {[0, 1].map((index) => (
-                <Card key={index}>
-                  <View style={styles.skeletonRow}>
-                    <Skeleton width={48} height={48} borderRadius={24} />
-                    <View style={styles.skeletonLines}>
-                      <Skeleton width="70%" height={14} />
-                      <Skeleton width="45%" height={12} />
-                      <Skeleton width="85%" height={12} />
+            {next ? (
+              <NextRide
+                listing={next}
+                mine={next.creatorId === profile?.id}
+                onDetails={() =>
+                  router.push({ pathname: '/listing/[id]', params: { id: next.id } })
+                }
+                onChat={async () => {
+                  const threads = await loadInbox().catch(() => []);
+                  const match = threads.find((thread) => thread.listingId === next.id);
+                  if (match) {
+                    router.push({ pathname: '/thread/[id]', params: { id: match.id } });
+                    return;
+                  }
+                  router.push('/(tabs)/inbox');
+                }}
+              />
+            ) : (
+              <EmptyState
+                title="No ride coming up"
+                message="Offer a seat when you have one."
+                actionLabel="Offer seats"
+                onAction={() => router.push('/offer-ride')}
+              />
+            )}
+          </View>
+          <View style={styles.section}>
+            <SectionHeader title="Needs you" />
+            {requests.length === 0 ? (
+              <EmptyState
+                title="No open requests"
+                message="New asks for your seats show up here."
+              />
+            ) : (
+              requests.map((request) => {
+                const listing = owned.find((item) => item.id === request.listingId);
+                const person = people[request.requesterId];
+                const who = person?.fullName ?? 'A student';
+                return (
+                  <View key={request.id} style={styles.note}>
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={() =>
+                        router.push({
+                          pathname: '/listing/[id]',
+                          params: { id: request.listingId },
+                        })
+                      }
+                      style={styles.person}
+                    >
+                      <Avatar name={who} size={40} uri={person?.avatarUrl} />
+                      <View style={styles.personCopy}>
+                        <Text variant="label" numberOfLines={1}>
+                          {[who, person?.course, person?.year != null ? `Yr ${person.year}` : null]
+                            .filter(Boolean)
+                            .join(' · ')}
+                        </Text>
+                        <Text variant="bodySm" color="secondary">
+                          Asked for {countLabel(request.passengerCount, 'seat')}
+                          {listing ? ` · ${listing.origin} → ${listing.destination}` : ''}
+                        </Text>
+                      </View>
+                    </Pressable>
+                    <View style={styles.requestActions}>
+                      <Button
+                        label="Decline"
+                        variant="secondary"
+                        size="compact"
+                        hitSlop={spacing[1]}
+                        loading={busy === request.id && declineId === request.id}
+                        disabled={busy != null}
+                        onPress={() => {
+                          setActionError(null);
+                          setDeclineId(request.id);
+                        }}
+                        style={styles.requestButton}
+                      />
+                      <Button
+                        label="Accept"
+                        variant="primary"
+                        size="compact"
+                        hitSlop={spacing[1]}
+                        loading={busy === request.id && declineId == null}
+                        disabled={busy != null}
+                        onPress={() => decide(request.id, true)}
+                        style={styles.requestButton}
+                      />
                     </View>
                   </View>
-                </Card>
-              ))}
-            </View>
-            <LoadingState label="Matching your route, date and time…" />
+                );
+              })
+            )}
+            {actionError && declineId == null ? (
+              <Text variant="caption" color="danger">
+                {actionError}
+              </Text>
+            ) : null}
           </View>
-        ) : null}
-
-        {demoState === 'offline' ? (
-          <Card padded={false}>
-            <ErrorState
-              title="You're offline"
-              message="Reconnect to see matches, journeys and messages. Nothing you saved has been lost."
-              retryLabel="Try again"
-              onRetry={() => setDemoState('ready')}
+          <View style={styles.section}>
+            <SectionHeader
+              title="On your routes"
+              actionLabel="Explore"
+              onAction={() => router.push('/(tabs)/explore')}
             />
-          </Card>
-        ) : null}
-
-        {demoState === 'empty' ? (
-          <Card padded={false}>
-            <EmptyState
-              icon="compass-outline"
-              title="Your route is quiet"
-              message="No matches yet. Post a ride or a request and we'll surface students heading the same way."
-              actionLabel="Offer a ride"
-              onAction={() => router.push('/offer-ride')}
-            />
-          </Card>
-        ) : null}
-
-        {demoState === 'ready' ? (
-          <>
-            <View style={styles.section}>
-              <SectionHeader
-                title="Suggested for you"
-                subtitle="Based on your airport ride tonight"
-                actionLabel="Explore"
-                onAction={() => router.push('/(tabs)/explore')}
+            {suggestions.length === 0 ? (
+              <EmptyState
+                title="No similar rides yet"
+                message={
+                  next
+                    ? `Nothing else is posted on ${next.origin} to ${next.destination}.`
+                    : 'Post a ride and matches for that route show up here.'
+                }
+                actionLabel="Save a route"
+                onAction={() =>
+                  router.push({
+                    pathname: '/offer-ride',
+                    params: next
+                      ? { origin: next.origin, destination: next.destination }
+                      : undefined,
+                  })
+                }
               />
-              <View style={styles.stack}>
-                {suggestionViews.slice(0, 2).map(({ match, listing, creator }) => (
-                  <ListingCard
-                    key={match.id}
-                    listing={listing}
-                    creator={creator}
-                    matchScore={match.score}
-                    matchReasons={match.reasons}
-                    onPress={() =>
-                      router.push({ pathname: '/listing/[id]', params: { id: listing.id } })
-                    }
-                  />
-                ))}
+            ) : (
+              suggestions.map((row) => (
+                <RideRow
+                  key={row.listing.id}
+                  listing={row.listing}
+                  name={row.creator.fullName}
+                  score={row.score}
+                  onPress={() =>
+                    router.push({ pathname: '/listing/[id]', params: { id: row.listing.id } })
+                  }
+                />
+              ))
+            )}
+          </View>
+          <View style={styles.section}>
+            <SectionHeader
+              title="Latest"
+              actionLabel="Alerts"
+              onAction={() => router.push('/notifications')}
+            />
+            {latest.length === 0 ? (
+              <Text variant="bodySm" color="muted">
+                No requests or messages yet.
+              </Text>
+            ) : (
+              latest.map(({ note, count }) => (
+                <View key={note.id} style={styles.note}>
+                  <Text variant="label">
+                    {note.title}
+                    {count > 1 ? ` · ${count}` : ''}
+                  </Text>
+                  <Text variant="bodySm" color="secondary" numberOfLines={2}>
+                    {note.body}
+                  </Text>
+                </View>
+              ))
+            )}
+          </View>
+        </>
+      ) : null}
+      <ConfirmDialog
+        visible={declineId != null}
+        title="Decline this request?"
+        message="They stay off the ride. They can ask again."
+        confirmLabel="Decline"
+        cancelLabel="Keep request"
+        destructive
+        loading={busy != null && declineId != null}
+        error={actionError}
+        onCancel={() => {
+          if (busy) return;
+          setDeclineId(null);
+          setActionError(null);
+        }}
+        onConfirm={() => {
+          if (declineId) void decide(declineId, false);
+        }}
+      />
+    </Screen>
+  );
+}
+
+function PreviewHome() {
+  const router = useRouter();
+  const [demoState, setDemoState] = useState<DemoState>('ready');
+  const offline = demoState === 'offline';
+
+  return (
+    <Screen
+      scroll
+      edges={['top']}
+      header={
+        <Header
+          name={currentUser.fullName}
+          unread={unreadNotificationCount}
+          avatar={currentUser.avatarUrl}
+        />
+      }
+      contentContainerStyle={styles.content}
+    >
+      <Actions disabled={offline} />
+      <Text variant="caption" color="muted">
+        {MOCK_NOTICE}
+      </Text>
+      {demoState === 'loading' ? <LoadingState label="Matching routes…" /> : null}
+      {demoState === 'offline' ? (
+        <ErrorState
+          title="You're offline"
+          message="Reconnect to see the preview."
+          onRetry={() => setDemoState('ready')}
+        />
+      ) : null}
+      {demoState === 'empty' ? (
+        <EmptyState title="Your route is quiet" message="Post a ride once you log in." />
+      ) : null}
+      {demoState === 'ready' ? (
+        <View>
+          {listings.slice(0, 4).map((listing) => (
+            <RideRow
+              key={listing.id}
+              listing={listing}
+              name={getCreator(listing)?.fullName}
+              onPress={() => router.push({ pathname: '/listing/[id]', params: { id: listing.id } })}
+            />
+          ))}
+          <Card padded={false} style={styles.activity}>
+            {activity.slice(0, 3).map((item, index) => (
+              <View key={item.id}>
+                {index > 0 ? <Divider /> : null}
+                <ActivityRow item={item} />
               </View>
-            </View>
+            ))}
+          </Card>
+        </View>
+      ) : null}
+      {__DEV__ ? <DemoStateSwitch value={demoState} onChange={setDemoState} /> : null}
+    </Screen>
+  );
+}
 
-            <View style={styles.section}>
-              <SectionHeader
-                title="Upcoming journeys"
-                subtitle="Trips you're hosting or have joined"
-                actionLabel="My rides"
-                onAction={() => router.push('/(tabs)/my-rides')}
-              />
-              {journeys.length > 0 ? (
-                <View style={styles.stack}>
-                  {journeys.map(({ listing, role }) => (
-                    <UpcomingJourneyCard
-                      key={listing.id}
-                      listing={listing}
-                      creator={getCreator(listing)}
-                      role={role}
-                      pendingRequests={getPendingRequestCount(listing.id)}
-                      onPress={() =>
-                        router.push({ pathname: '/listing/[id]', params: { id: listing.id } })
-                      }
-                    />
-                  ))}
-                </View>
-              ) : (
-                <Card padded={false}>
-                  <EmptyState
-                    icon="calendar-outline"
-                    title="No journeys yet"
-                    message="When you offer a ride or join one, it will show up here."
-                    actionLabel="Offer a ride"
-                    onAction={() => router.push('/offer-ride')}
-                  />
-                </Card>
-              )}
-            </View>
-
-            <View style={styles.section}>
-              <SectionHeader
-                title="Recent activity"
-                subtitle="Requests, messages and matches"
-              />
-              <Card padded={false}>
-                <View style={styles.activityList}>
-                  {activity.map((item, index) => (
-                    <View key={item.id}>
-                      {index > 0 ? <Divider /> : null}
-                      <ActivityRow item={item} />
-                    </View>
-                  ))}
-                </View>
-              </Card>
-            </View>
-          </>
-        ) : null}
-
-        {__DEV__ ? (
-          <DemoStateSwitch value={demoState} onChange={setDemoState} />
-        ) : null}
-
-        <Text variant="caption" color="muted" align="center" style={styles.notice}>
-          {MOCK_NOTICE}
+function Header({
+  name,
+  unread,
+  avatar,
+}: {
+  name: string;
+  unread: number;
+  avatar?: string | null;
+}) {
+  const router = useRouter();
+  return (
+    <View style={styles.header}>
+      <View style={styles.headerCopy}>
+        <Text variant="overline" color="inverse">
+          {APP.launchCollege.shortName} · {formatLongDate()}
+        </Text>
+        <Text variant="h2" color="inverse" numberOfLines={1}>
+          {firstName(name)}
         </Text>
       </View>
-    </Screen>
+      <View style={styles.headerActions}>
+        <View>
+          <IconButton
+            name="notifications-outline"
+            variant="inverse"
+            accessibilityLabel={unread > 0 ? `Notifications, ${unread} unread` : 'Notifications'}
+            onPress={() => router.push('/notifications')}
+          />
+          {unread > 0 ? <View style={styles.dot} /> : null}
+        </View>
+        <Pressable accessibilityRole="button" onPress={() => router.push('/(tabs)/profile')}>
+          <Avatar name={name} size={40} uri={avatar} />
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
+function Actions({ disabled = false }: { disabled?: boolean }) {
+  const router = useRouter();
+  const pair = [
+    { label: 'Offer seats', href: '/offer-ride' as const },
+    { label: 'Need a seat', href: '/looking-for-ride' as const },
+  ];
+  return (
+    <View style={styles.actions}>
+      <Pressable
+        disabled={disabled}
+        accessibilityRole="button"
+        accessibilityLabel="Where to?"
+        onPress={() => router.push('/find-ride')}
+        style={({ pressed }) => [
+          styles.find,
+          disabled ? { opacity: 0.4 } : pressed ? { backgroundColor: colors.neutralSoft } : null,
+        ]}
+      >
+        <Ionicons name="search-outline" size={18} color={colors.textMuted} />
+        <View>
+          <Text variant="label">Where to?</Text>
+          <Text variant="caption" color="muted">
+            Airport, Majestic, campus
+          </Text>
+        </View>
+      </Pressable>
+      <View style={styles.pair}>
+        {pair.map((item) => (
+          <Button
+            key={item.label}
+            label={item.label}
+            variant={item.label === 'Offer seats' ? 'highlight' : 'secondary'}
+            size="sm"
+            disabled={disabled}
+            onPress={() => router.push(item.href)}
+            style={styles.requestButton}
+          />
+        ))}
+      </View>
+    </View>
+  );
+}
+
+function rideRole(listing: TravelListing, mine: boolean): string {
+  if (listing.listingType === 'LOOKING') return 'Looking';
+  return mine ? 'Hosting' : 'You have a seat';
+}
+
+function NextRide({
+  listing,
+  mine,
+  onDetails,
+  onChat,
+}: {
+  listing: TravelListing;
+  mine: boolean;
+  onDetails: () => void;
+  onChat: () => void;
+}) {
+  const offer = listing.listingType === 'OFFER';
+  const fare = offer ? listing.expectedContribution : listing.budget;
+  return (
+    <View style={styles.hero}>
+      <View style={[styles.heroRail, { backgroundColor: offer ? colors.offer : colors.looking }]} />
+      <View style={styles.heroBody}>
+        <Text variant="overline" color="muted">
+          Next ride
+        </Text>
+        <Text variant="route">{listing.origin}</Text>
+        <Text variant="route" color="secondary">
+          {listing.destination}
+        </Text>
+        <Text
+          variant="meta"
+          style={
+            formatJourneyDate(listing.departureDate) === 'Today'
+              ? { color: colors.yellowInk }
+              : undefined
+          }
+        >
+          {formatJourneyDate(listing.departureDate)} · {formatClock(listing.departureTime)}
+        </Text>
+        <View style={styles.heroMeta}>
+          <Text variant="caption" color="secondary">
+            {rideRole(listing, mine)} · {statusWord(listing.status)}
+          </Text>
+          <Text variant="meta" color={offer ? 'success' : 'muted'}>
+            {offer ? formatMoney(fare) : '~'}
+          </Text>
+        </View>
+        <View style={styles.pair}>
+          <Button
+            label="Open chat"
+            variant="secondary"
+            size="sm"
+            onPress={onChat}
+            style={styles.requestButton}
+          />
+          <Button
+            label="Details"
+            variant="secondary"
+            size="sm"
+            onPress={onDetails}
+            style={styles.requestButton}
+          />
+        </View>
+      </View>
+    </View>
   );
 }
 
@@ -288,73 +568,101 @@ const styles = StyleSheet.create({
   content: {
     paddingTop: spacing[3],
     paddingBottom: spacing[10],
-  },
-  page: {
-    gap: spacing[8],
+    gap: spacing[6],
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing[3],
+    backgroundColor: colors.accent,
+    paddingHorizontal: layout.screenPadding,
+    paddingVertical: spacing[3],
   },
   headerCopy: {
     flex: 1,
-  },
-  greeting: {
-    marginTop: spacing[1],
   },
   headerActions: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing[2],
   },
-  notificationDot: {
+  dot: {
     position: 'absolute',
-    top: 6,
-    right: 6,
-    width: 9,
-    height: 9,
-    borderRadius: 5,
-    backgroundColor: colors.accent,
-    borderWidth: 2,
-    borderColor: colors.background,
+    top: spacing[2],
+    right: spacing[2],
+    width: spacing[2],
+    height: spacing[2],
+    borderRadius: radius.sm,
+    backgroundColor: colors.yellow,
   },
-  section: {
-    gap: spacing[3],
+  actions: {
+    gap: spacing[2],
   },
-  actionsRow: {
-    flexDirection: 'row',
-    gap: spacing[3],
-  },
-  requestLink: {
+  find: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing[2],
-    minHeight: 44,
-    paddingHorizontal: spacing[3] + 2,
-    borderRadius: radius.md,
+    gap: spacing[3],
+    minHeight: spacing[12] + spacing[2],
+    paddingHorizontal: spacing[4],
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.surface,
+    borderRadius: radius.full,
   },
-  requestText: {
-    flex: 1,
-  },
-  stack: {
-    gap: spacing[3],
-  },
-  activityList: {
-    paddingHorizontal: spacing[4],
-  },
-  skeletonRow: {
+  pair: {
     flexDirection: 'row',
-    gap: spacing[3],
-  },
-  skeletonLines: {
-    flex: 1,
     gap: spacing[2],
   },
-  notice: {
-    paddingHorizontal: spacing[4],
+  hero: {
+    flexDirection: 'row',
+    gap: spacing[3],
+    padding: spacing[4],
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.lg,
+    backgroundColor: colors.surface,
+  },
+  heroRail: {
+    width: 3,
+    borderRadius: radius.xs,
+  },
+  heroBody: {
+    flex: 1,
+    gap: spacing[1],
+  },
+  heroMeta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing[2],
+    marginBottom: spacing[2],
+  },
+  person: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing[3],
+  },
+  personCopy: {
+    flex: 1,
+    gap: spacing[1],
+  },
+  section: {
+    gap: spacing[2],
+  },
+  note: {
+    paddingVertical: spacing[3],
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border,
+    gap: spacing[2],
+  },
+  requestActions: {
+    flexDirection: 'row',
+    gap: spacing[2],
+  },
+  requestButton: {
+    flex: 1,
+  },
+  activity: {
+    marginTop: spacing[4],
   },
 });

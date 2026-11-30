@@ -9,7 +9,8 @@ import { Screen } from '@/components/layout/screen';
 import { Badge, Button, Card, LoadingState, ScreenHeader, Text } from '@/components/ui';
 import { APP } from '@/constants/config';
 import { colors, radius, spacing } from '@/constants/theme';
-import { authErrorMessage, type StudentProfile, type VerificationStatus } from '@/lib/auth';
+import { authErrorMessage } from '@/lib/auth';
+import type { StudentProfile, VerificationStatus } from '@/types/domain';
 
 interface StatusCopy {
   badge: string;
@@ -19,7 +20,7 @@ interface StatusCopy {
 }
 
 function statusCopy(profile: StudentProfile | null): StatusCopy {
-  const status: VerificationStatus | undefined = profile?.verification_status;
+  const status: VerificationStatus | undefined = profile?.verificationStatus;
 
   if (status === 'PENDING') {
     return {
@@ -76,7 +77,7 @@ export function PendingVerification() {
     return <LoadingState fill label="Checking your student profile…" />;
   }
 
-  if (profile?.verification_status === 'VERIFIED') {
+  if (profile?.verificationStatus === 'VERIFIED') {
     return <Redirect href="/(tabs)/home" />;
   }
 
@@ -91,10 +92,12 @@ export function PendingVerification() {
     try {
       const next = await refreshProfile();
 
-      if (next?.verification_status === 'VERIFIED') {
+      if (next?.verificationStatus === 'VERIFIED') {
         router.replace('/(tabs)/home');
       } else {
-        setNotice('Still waiting for verification. Confirm the link in your inbox, then try again.');
+        setNotice(
+          'Still waiting for verification. Confirm the link in your inbox, then try again.',
+        );
       }
     } catch (caught) {
       setError(authErrorMessage(caught));

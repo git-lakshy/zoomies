@@ -1,9 +1,5 @@
 /**
- * DEVELOPMENT-ONLY MOCK DATA.
- *
- * Nothing in this file is real: the students, journeys, requests, messages and
- * notifications are fictional. There is no backend, no auth and no network call.
- * Phase 3 replaces this module with Supabase queries — do not ship it as-is.
+ * Signed-out preview. Names and trips are invented. A signed-in student never reads this module.
  */
 
 import type {
@@ -18,7 +14,7 @@ import type {
 } from '@/types/domain';
 
 export const MOCK_MODE = true;
-export const MOCK_NOTICE = 'Demo data · Phase 2 preview. No backend is connected.';
+export const MOCK_NOTICE = 'Preview. Log in with a college email to see real rides.';
 
 const COLLEGE_ID = 'college_dsce';
 
@@ -412,8 +408,7 @@ export const joinRequests: JoinRequest[] = [
     listingId: 'lst_offer_airport',
     requesterId: 'stu_meera',
     passengerCount: 2,
-    message:
-      'Hi Aarav! Meera and I are on the 9 PM flight. Could we join? We have one large bag.',
+    message: 'Hi Aarav! Meera and I are on the 9 PM flight. Could we join? We have one large bag.',
     status: 'PENDING',
     createdAt: minutesAgo(20),
   },

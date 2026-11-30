@@ -1,7 +1,4 @@
--- Zoomies — initial college seed (DRAFT)
---
--- Apply after `0001_core_schema.sql`, once the owner has created the Supabase
--- project. This is real reference data, not fictional mock data.
+-- Launch college. Local fixtures for development live in seed.dev.sql.
 
 insert into public.colleges (name, city, email_domains)
 values (

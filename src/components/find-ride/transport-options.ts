@@ -9,8 +9,9 @@ const TRANSPORT_ICONS: Record<TransportFilter, IconName> = {
 };
 
 /** Shared chip options for the search form and the results filter. */
-export const TRANSPORT_OPTIONS: OptionGroupOption<TransportFilter>[] =
-  TRANSPORT_FILTER_OPTIONS.map((option) => ({
+export const TRANSPORT_OPTIONS: OptionGroupOption<TransportFilter>[] = TRANSPORT_FILTER_OPTIONS.map(
+  (option) => ({
     ...option,
     icon: TRANSPORT_ICONS[option.value],
-  }));
+  }),
+);

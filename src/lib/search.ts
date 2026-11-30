@@ -8,12 +8,9 @@
  * as production ranking.
  */
 
+import { resolvePlace } from '@/constants/places';
 import { dateOnlyFromOffset, parseDateOnly } from '@/lib/format';
-import type {
-  MatchKind,
-  StudentProfile,
-  TravelListing,
-} from '@/types/domain';
+import type { MatchKind, StudentProfile, TravelListing } from '@/types/domain';
 
 export type TimeWindow = 'ANY' | 'MORNING' | 'AFTERNOON' | 'EVENING' | 'NIGHT';
 export type TransportFilter = 'ANY' | 'PERSONAL_VEHICLE' | 'SHARED_CAB';
@@ -72,7 +69,13 @@ function first(value: string | string[] | undefined): string | undefined {
 }
 
 function isTimeWindow(value: string | undefined): value is TimeWindow {
-  return value === 'ANY' || value === 'MORNING' || value === 'AFTERNOON' || value === 'EVENING' || value === 'NIGHT';
+  return (
+    value === 'ANY' ||
+    value === 'MORNING' ||
+    value === 'AFTERNOON' ||
+    value === 'EVENING' ||
+    value === 'NIGHT'
+  );
 }
 
 function isTransportFilter(value: string | undefined): value is TransportFilter {
@@ -92,10 +95,7 @@ export function parseSearchQuery(params: RawParams): RideSearchQuery {
   return {
     origin: first(params.origin)?.trim() || DEFAULT_SEARCH_QUERY.origin,
     destination: first(params.destination)?.trim() || DEFAULT_SEARCH_QUERY.destination,
-    date:
-      rawDate && /^\d{4}-\d{2}-\d{2}$/.test(rawDate)
-        ? rawDate
-        : dateOnlyFromOffset(0),
+    date: rawDate && /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : dateOnlyFromOffset(0),
     flexDays: first(params.flex) === '1' ? 1 : 0,
     timeWindow: isTimeWindow(first(params.window)) ? (first(params.window) as TimeWindow) : 'ANY',
     travellers: Number.isFinite(rawTravellers) ? clamp(rawTravellers, 1, 6) : 1,
@@ -151,10 +151,7 @@ export function transportFilterLabel(filter: TransportFilter): string {
 }
 
 /** Whether a listing fits a transport filter. LOOKING "either" fits both. */
-export function listingMatchesTransport(
-  listing: TravelListing,
-  filter: TransportFilter,
-): boolean {
+export function listingMatchesTransport(listing: TravelListing, filter: TransportFilter): boolean {
   if (filter === 'ANY') return true;
   if (listing.listingType === 'OFFER') return listing.transportType === filter;
   return listing.transportPreference === filter || listing.transportPreference === 'EITHER';
@@ -234,6 +231,9 @@ function expanded(token: string): string[] {
 
 /** Loose text matching: exact phrase, then shared tokens / known nicknames. */
 function matchText(query: string, target: string): MatchLevel {
+  const leftId = resolvePlace(query);
+  const rightId = resolvePlace(target);
+  if (leftId && leftId === rightId) return 'exact';
   const left = normalize(query);
   const right = normalize(target);
   if (!left || !right) return 'none';
@@ -332,7 +332,9 @@ export function buildSearchResults(
 
     if (query.timeWindow !== 'ANY') {
       score += 10;
-      reasons.push(`Fits your ${timeWindowLabel(query.timeWindow).split(' · ')[0]?.toLowerCase()} window`);
+      reasons.push(
+        `Fits your ${timeWindowLabel(query.timeWindow).split(' · ')[0]?.toLowerCase()} window`,
+      );
     }
 
     if (listing.listingType === 'OFFER') {
