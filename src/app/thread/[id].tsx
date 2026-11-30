@@ -6,7 +6,7 @@ import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { useAuth } from '@/components/auth/auth-provider';
 import { Screen } from '@/components/layout/screen';
 import { ErrorState, Input, LoadingState, ScreenHeader, Text } from '@/components/ui';
-import { colors, layout, radius, spacing } from '@/constants/theme';
+import { colors, layout, opacity, radius, spacing } from '@/constants/theme';
 import { formatJourneyDate, formatMoney, timeAgo } from '@/lib/format';
 import {
   loadConversationMembers,
@@ -21,6 +21,13 @@ import {
 } from '@/lib/rides';
 
 const NAME_COLORS = [colors.info, colors.success, colors.warning, colors.looking, colors.text];
+
+function localDay(value: string): string {
+  const date = new Date(value);
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${date.getFullYear()}-${month}-${day}`;
+}
 
 function nameColor(id: string): string {
   let hash = 0;
@@ -82,9 +89,13 @@ export default function ThreadScreen() {
 
   useEffect(() => {
     if (!conversationId) return;
-    return subscribeTable('messages', () => {
-      refreshMessages().catch(() => undefined);
-    }, `conversation_id=eq.${conversationId}`);
+    return subscribeTable(
+      'messages',
+      () => {
+        refreshMessages().catch(() => undefined);
+      },
+      `conversation_id=eq.${conversationId}`,
+    );
   }, [conversationId, refreshMessages]);
 
   const send = async () => {
@@ -106,6 +117,7 @@ export default function ThreadScreen() {
   return (
     <Screen
       scroll
+      header={<ScreenHeader title="Chat" tone="brand" />}
       footer={
         <View style={styles.composer}>
           <Input
@@ -118,9 +130,14 @@ export default function ThreadScreen() {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Send"
+            accessibilityState={{ disabled: sending || body.trim().length === 0, busy: sending }}
             disabled={sending || body.trim().length === 0}
             onPress={send}
-            style={({ pressed }) => [styles.send, pressed ? styles.sendPressed : null]}
+            style={({ pressed }) => [
+              styles.send,
+              sending || body.trim().length === 0 ? styles.sendDisabled : null,
+              pressed && body.trim().length > 0 && !sending ? styles.sendPressed : null,
+            ]}
           >
             {sending ? (
               <ActivityIndicator color={colors.textInverse} />
@@ -131,7 +148,6 @@ export default function ThreadScreen() {
         </View>
       }
     >
-      <ScreenHeader title="Chat" />
       {pin ? (
         <View style={styles.pin}>
           <Text variant="caption" color="muted">
@@ -146,8 +162,10 @@ export default function ThreadScreen() {
       <View style={styles.list}>
         {messages.map((message, index) => {
           const mine = message.senderId === profile?.id;
-          const day = message.createdAt.slice(0, 10);
-          const previous = messages[index - 1]?.createdAt.slice(0, 10);
+          const day = localDay(message.createdAt);
+          const previous = messages[index - 1]
+            ? localDay(messages[index - 1].createdAt)
+            : undefined;
           return (
             <View key={message.id} style={styles.message}>
               {day !== previous ? (
@@ -157,19 +175,19 @@ export default function ThreadScreen() {
                   </Text>
                 </View>
               ) : null}
-            <View style={[styles.bubble, mine ? styles.mine : styles.theirs]}>
-              {!mine ? (
-                <Text variant="caption" style={{ color: nameColor(message.senderId) }}>
-                  {names[message.senderId] ?? 'Student'}
+              <View style={[styles.bubble, mine ? styles.mine : styles.theirs]}>
+                {!mine ? (
+                  <Text variant="caption" style={{ color: nameColor(message.senderId) }}>
+                    {names[message.senderId] ?? 'Student'}
+                  </Text>
+                ) : null}
+                <Text variant="bodySm" color={mine ? 'inverse' : 'primary'}>
+                  {message.body}
                 </Text>
-              ) : null}
-              <Text variant="bodySm" color={mine ? 'inverse' : 'primary'}>
-                {message.body}
-              </Text>
-              <Text variant="caption" color={mine ? 'inverse' : 'muted'}>
-                {timeAgo(message.createdAt)}
-              </Text>
-            </View>
+                <Text variant="caption" color={mine ? 'inverse' : 'muted'}>
+                  {timeAgo(message.createdAt)}
+                </Text>
+              </View>
             </View>
           );
         })}
@@ -192,7 +210,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing[3],
     paddingVertical: spacing[1],
     borderRadius: radius.full,
-    backgroundColor: colors.background,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
   },
   bubble: {
     maxWidth: '85%',
@@ -206,7 +226,12 @@ const styles = StyleSheet.create({
   },
   theirs: {
     alignSelf: 'flex-start',
-    backgroundColor: colors.background,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  sendDisabled: {
+    opacity: opacity.disabled,
   },
   send: {
     width: layout.minTouchTarget,
