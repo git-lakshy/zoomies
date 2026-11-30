@@ -24,8 +24,7 @@ export interface ResultGroupProps {
 }
 
 /**
- * One visually distinct result group. Offers use the orange rail, LOOKING
- * groups use the blue rail, and suggestion groups use a dashed blue rail.
+ * One result group. Offers use the brand rail. Suggestion groups use a dashed rail.
  */
 export function ResultGroup({
   title,
