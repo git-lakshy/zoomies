@@ -58,19 +58,21 @@ Path alias: `@/*` → `src/*`.
 
 ## Design tokens
 
-Warm paper and a stamp red, defined in `src/constants/theme.ts`. The direction is in `docs/design.md`.
+Blue and white, with yellow for the strongest action. Tokens live in `src/constants/theme.ts`. The direction is in `docs/design.md`.
+
+![Zoomies](docs/showcase.png)
 
 | Token      | Value     |
 | ---------- | --------- |
-| background | `#F3EEE6` |
-| surface    | `#FFFCF8` |
-| border     | `#E0D5C6` |
-| accent     | `#D23B2A` |
-| text       | `#1C1612` |
-| offer      | `#1F7A4D` |
-| looking    | `#24557A` |
+| background | `#F5F7FB` |
+| surface    | `#FFFFFF` |
+| border     | `#E3E7EF` |
+| accent     | `#2251E8` |
+| yellow     | `#FFC629` |
+| text       | `#13161F` |
+| danger     | `#D93636` |
 
-Type: Fraunces for titles, Figtree for UI, IBM Plex Mono for times and fares.
+Type: Plus Jakarta Sans, SIL Open Font License 1.1. Times and prices use the same face with tabular figures.
 
 ## Phase status
 

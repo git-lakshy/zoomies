@@ -154,6 +154,7 @@ export function PostWizard({ mode }: { mode: Mode }) {
                     : 'Log in to post'
                   : steps[step + 1] ?? 'Next'
               }
+              variant={last ? 'highlight' : 'primary'}
               loading={posting}
               onPress={goNext}
               style={styles.next}
@@ -177,7 +178,7 @@ export function PostWizard({ mode }: { mode: Mode }) {
 
       <Animated.View
         key={step}
-        entering={reduced ? undefined : FadeInRight.duration(240).springify().damping(18)}
+        entering={reduced ? undefined : FadeInRight.duration(180)}
         exiting={reduced ? undefined : FadeOutLeft.duration(160)}
         style={styles.page}
       >

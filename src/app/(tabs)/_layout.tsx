@@ -3,39 +3,14 @@ import { Redirect, Tabs, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue } from 'react-native-reanimated';
-
-import { bumpSpringTo } from '@/components/motion/spring';
-
 import { useAuth } from '@/components/auth/auth-provider';
 import { LoadingState } from '@/components/ui';
 import { colors, layout, spacing, typography } from '@/constants/theme';
 import { unreadMessageCount } from '@/data/mock';
 import { subscribeNotifications, subscribeUnreadRefresh, unreadCounts } from '@/lib/rides';
 
-function TabIcon({
-  name,
-  color,
-  bump,
-}: {
-  name: keyof typeof Ionicons.glyphMap;
-  color: string;
-  bump?: number;
-}) {
-  const reduced = useReducedMotion();
-  const scale = useSharedValue(1);
-  const animated = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
-
-  useEffect(() => {
-    if (reduced || bump == null || bump <= 0) return;
-    bumpSpringTo(scale);
-  }, [bump, reduced, scale]);
-
-  return (
-    <Animated.View style={animated}>
-      <Ionicons name={name} size={22} color={color} />
-    </Animated.View>
-  );
+function TabIcon({ name, color }: { name: keyof typeof Ionicons.glyphMap; color: string }) {
+  return <Ionicons name={name} size={22} color={color} />;
 }
 
 export default function TabsLayout() {
@@ -93,7 +68,7 @@ export default function TabsLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: colors.text,
+        tabBarActiveTintColor: colors.accent,
         tabBarInactiveTintColor: colors.textMuted,
         tabBarHideOnKeyboard: true,
         tabBarShowLabel: true,
@@ -154,7 +129,6 @@ export default function TabsLayout() {
             <TabIcon
               name={focused ? 'chatbubbles' : 'chatbubbles-outline'}
               color={focused ? colors.accent : colors.textMuted}
-              bump={session ? messages : unreadMessageCount}
             />
           ),
         }}

@@ -4,7 +4,6 @@ import Animated, {
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
-  withSpring,
   withTiming,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -51,7 +50,7 @@ export function ConfirmDialog({
       return;
     }
     backdrop.value = withTiming(1, { duration: reduced ? 1 : 180 });
-    translate.value = reduced ? 0 : withSpring(0, { damping: 20, stiffness: 220, mass: 0.7 });
+    translate.value = reduced ? 0 : withTiming(0, { duration: 180 });
   }, [backdrop, reduced, translate, visible]);
 
   const sheetStyle = useAnimatedStyle(() => ({

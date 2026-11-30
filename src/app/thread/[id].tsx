@@ -1,12 +1,13 @@
+import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
 import { useAuth } from '@/components/auth/auth-provider';
 import { Screen } from '@/components/layout/screen';
-import { Button, ErrorState, Input, LoadingState, ScreenHeader, Text } from '@/components/ui';
+import { ErrorState, Input, LoadingState, ScreenHeader, Text } from '@/components/ui';
 import { colors, layout, radius, spacing } from '@/constants/theme';
-import { formatMoney, timeAgo } from '@/lib/format';
+import { formatJourneyDate, formatMoney, timeAgo } from '@/lib/format';
 import {
   loadConversationMembers,
   loadInbox,
@@ -114,7 +115,19 @@ export default function ThreadScreen() {
             containerStyle={styles.input}
             inputStyle={styles.field}
           />
-          <Button label="Send" size="sm" loading={sending} onPress={send} />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Send"
+            disabled={sending || body.trim().length === 0}
+            onPress={send}
+            style={({ pressed }) => [styles.send, pressed ? styles.sendPressed : null]}
+          >
+            {sending ? (
+              <ActivityIndicator color={colors.textInverse} />
+            ) : (
+              <Ionicons name="arrow-up" size={18} color={colors.textInverse} />
+            )}
+          </Pressable>
         </View>
       }
     >
@@ -131,10 +144,20 @@ export default function ThreadScreen() {
       {loading ? <LoadingState label="Loading messages…" /> : null}
       {error ? <ErrorState title="Chat unavailable" message={error} onRetry={load} /> : null}
       <View style={styles.list}>
-        {messages.map((message) => {
+        {messages.map((message, index) => {
           const mine = message.senderId === profile?.id;
+          const day = message.createdAt.slice(0, 10);
+          const previous = messages[index - 1]?.createdAt.slice(0, 10);
           return (
-            <View key={message.id} style={[styles.bubble, mine ? styles.mine : styles.theirs]}>
+            <View key={message.id} style={styles.message}>
+              {day !== previous ? (
+                <View style={styles.day}>
+                  <Text variant="caption" color="secondary">
+                    {formatJourneyDate(day)}
+                  </Text>
+                </View>
+              ) : null}
+            <View style={[styles.bubble, mine ? styles.mine : styles.theirs]}>
               {!mine ? (
                 <Text variant="caption" style={{ color: nameColor(message.senderId) }}>
                   {names[message.senderId] ?? 'Student'}
@@ -146,6 +169,7 @@ export default function ThreadScreen() {
               <Text variant="caption" color={mine ? 'inverse' : 'muted'}>
                 {timeAgo(message.createdAt)}
               </Text>
+            </View>
             </View>
           );
         })}
@@ -160,11 +184,21 @@ const styles = StyleSheet.create({
     marginTop: spacing[3],
     paddingBottom: spacing[6],
   },
+  message: {
+    gap: spacing[2],
+  },
+  day: {
+    alignSelf: 'center',
+    paddingHorizontal: spacing[3],
+    paddingVertical: spacing[1],
+    borderRadius: radius.full,
+    backgroundColor: colors.background,
+  },
   bubble: {
     maxWidth: '85%',
     gap: spacing[1],
     padding: spacing[3],
-    borderRadius: radius.md,
+    borderRadius: radius.lg,
   },
   mine: {
     alignSelf: 'flex-end',
@@ -172,9 +206,18 @@ const styles = StyleSheet.create({
   },
   theirs: {
     alignSelf: 'flex-start',
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
+    backgroundColor: colors.background,
+  },
+  send: {
+    width: layout.minTouchTarget,
+    height: layout.minTouchTarget,
+    borderRadius: radius.full,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.accent,
+  },
+  sendPressed: {
+    backgroundColor: colors.accentPressed,
   },
   pin: {
     gap: spacing[1],
@@ -186,7 +229,7 @@ const styles = StyleSheet.create({
   },
   composer: {
     flexDirection: 'row',
-    alignItems: 'flex-end',
+    alignItems: 'center',
     gap: spacing[2],
     minHeight: layout.minTouchTarget,
   },

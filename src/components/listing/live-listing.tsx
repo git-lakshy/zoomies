@@ -272,6 +272,7 @@ export function LiveListing({ id }: { id: string }) {
             />
             {canRequest ? (
               <Button
+                variant="highlight"
                 label="Request a seat"
                 size="sm"
                 loading={busy}
@@ -295,9 +296,11 @@ export function LiveListing({ id }: { id: string }) {
             <Text variant="h2" color="secondary">
               {listing.destination}
             </Text>
-            <Text variant="caption" color="secondary">
-              {statusWord(listing.status)}
-            </Text>
+            <View style={styles.statusPill}>
+              <Text variant="caption" color="accent">
+                {statusWord(listing.status)}
+              </Text>
+            </View>
           </View>
         </View>
         <View style={styles.strip}>
@@ -614,6 +617,13 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: spacing[1],
   },
+  statusPill: {
+    alignSelf: 'flex-start',
+    paddingHorizontal: spacing[2],
+    paddingVertical: spacing[1],
+    borderRadius: radius.full,
+    backgroundColor: colors.accentSoft,
+  },
   strip: {
     flexDirection: 'row',
     borderWidth: 1,
@@ -634,7 +644,7 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.border,
   },
   footerRow: {
-    flexDirection: 'row',
+    flexDirection: 'column',
     gap: spacing[2],
   },
   footerButton: {

@@ -1,6 +1,11 @@
-import { Figtree_400Regular, Figtree_500Medium, Figtree_600SemiBold, Figtree_700Bold, useFonts as useSansFonts } from '@expo-google-fonts/figtree';
-import { Fraunces_600SemiBold, Fraunces_700Bold, useFonts as useSerifFonts } from '@expo-google-fonts/fraunces';
-import { IBMPlexMono_500Medium, useFonts as useMonoFonts } from '@expo-google-fonts/ibm-plex-mono';
+import {
+  PlusJakartaSans_400Regular,
+  PlusJakartaSans_500Medium,
+  PlusJakartaSans_600SemiBold,
+  PlusJakartaSans_700Bold,
+  PlusJakartaSans_800ExtraBold,
+  useFonts,
+} from '@expo-google-fonts/plus-jakarta-sans';
 import { Stack } from 'expo-router';
 import { hideAsync, preventAutoHideAsync } from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -16,21 +21,13 @@ preventAutoHideAsync().catch(() => {
 });
 
 export default function RootLayout() {
-  const [sansLoaded, sansError] = useSansFonts({
-    Figtree_400Regular,
-    Figtree_500Medium,
-    Figtree_600SemiBold,
-    Figtree_700Bold,
+  const [fontsLoaded, fontError] = useFonts({
+    PlusJakartaSans_400Regular,
+    PlusJakartaSans_500Medium,
+    PlusJakartaSans_600SemiBold,
+    PlusJakartaSans_700Bold,
+    PlusJakartaSans_800ExtraBold,
   });
-  const [serifLoaded, serifError] = useSerifFonts({
-    Fraunces_600SemiBold,
-    Fraunces_700Bold,
-  });
-  const [monoLoaded, monoError] = useMonoFonts({
-    IBMPlexMono_500Medium,
-  });
-  const fontsLoaded = sansLoaded && serifLoaded && monoLoaded;
-  const fontError = sansError ?? serifError ?? monoError;
 
   useEffect(() => {
     if (fontsLoaded || fontError) {

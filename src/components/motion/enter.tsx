@@ -5,13 +5,7 @@ export function Enter({ index = 0, children }: { index?: number; children: React
   const reduced = useReducedMotion();
   if (reduced) return <>{children}</>;
   return (
-    <Animated.View
-      entering={FadeInDown.duration(220)
-        .delay(Math.min(index, 6) * 36)
-        .springify()
-        .damping(18)
-        .stiffness(220)}
-    >
+    <Animated.View entering={FadeInDown.duration(180).delay(Math.min(index, 4) * 30)}>
       {children}
     </Animated.View>
   );

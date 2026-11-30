@@ -15,7 +15,7 @@ import { tap } from '@/lib/haptics';
 
 import { Text } from './text';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'ink';
+export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'ink' | 'highlight';
 export type ButtonSize = 'compact' | 'sm' | 'md' | 'lg';
 
 export interface ButtonProps {
@@ -60,8 +60,14 @@ const variantStyles: Record<
   },
   secondary: {
     background: colors.transparent,
-    pressed: colors.surface,
-    border: colors.borderStrong,
+    pressed: colors.accentSoft,
+    border: colors.accent,
+    text: colors.accent,
+  },
+  highlight: {
+    background: colors.yellow,
+    pressed: colors.yellowPressed,
+    border: colors.yellow,
     text: colors.text,
   },
   ghost: {
@@ -140,10 +146,10 @@ export function Button({
             paddingHorizontal: horizontalPadding[size],
             backgroundColor: pressed
               ? palette.pressed
-              : selected
+              : selected && variant !== 'highlight'
                 ? colors.accentSoft
                 : palette.background,
-            borderColor: selected ? colors.accent : palette.border,
+            borderColor: selected && variant !== 'highlight' ? colors.accent : palette.border,
             opacity: disabled && !loading ? opacity.disabled : 1,
           },
         ]}
@@ -154,8 +160,11 @@ export function Button({
           <View style={styles.iconLeft}>{icon}</View>
         ) : null}
         <Text
-          style={[labelStyle, { color: selected ? colors.accent : palette.text }]}
-          numberOfLines={1}
+          style={[
+            labelStyle,
+            { color: selected && variant !== 'highlight' ? colors.accent : palette.text },
+          ]}
+          numberOfLines={2}
         >
           {label}
         </Text>
@@ -178,7 +187,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: radius.sm,
+    borderRadius: radius.lg,
     borderWidth: 1,
     gap: spacing[2],
   },

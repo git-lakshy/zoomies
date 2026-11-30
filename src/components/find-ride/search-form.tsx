@@ -192,12 +192,18 @@ export function SearchForm({ onSearch }: SearchFormProps) {
             </Pressable>
           </View>
 
-          <View style={styles.inputStack}>
+          <View style={styles.route}>
+            <View style={styles.connector}>
+              <View style={styles.dot} />
+              <View style={styles.connectorLine} />
+              <View style={[styles.dot, styles.dotEnd]} />
+            </View>
+            <View style={styles.inputStack}>
             <Input
               label="From"
               required
               placeholder="e.g. DSCE Main Gate"
-              leftIcon="radio-button-on-outline"
+              leftIcon="ellipse"
               value={origin}
               onChangeText={setOrigin}
               onBlur={() => setTouched((current) => ({ ...current, origin: true }))}
@@ -218,6 +224,7 @@ export function SearchForm({ onSearch }: SearchFormProps) {
               returnKeyType="done"
             />
             <PlaceSuggestions query={destination} onPick={setDestination} />
+            </View>
           </View>
         </Card>
 
@@ -307,7 +314,35 @@ const styles = StyleSheet.create({
     gap: spacing[1],
     minHeight: 44,
   },
+  route: {
+    flexDirection: 'row',
+    gap: spacing[3],
+  },
+  connector: {
+    width: 16,
+    alignItems: 'center',
+    paddingTop: 28,
+    paddingBottom: spacing[2],
+  },
+  dot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    borderWidth: 2,
+    borderColor: colors.accent,
+    backgroundColor: colors.surface,
+  },
+  dotEnd: {
+    backgroundColor: colors.accent,
+  },
+  connectorLine: {
+    width: 2,
+    flex: 1,
+    backgroundColor: colors.borderStrong,
+    marginVertical: spacing[1],
+  },
   inputStack: {
+    flex: 1,
     gap: spacing[4],
   },
   spots: {

@@ -14,7 +14,6 @@ export interface CardProps extends Omit<ViewProps, 'style'> {
   children: ReactNode;
   onPress?: () => void;
   padded?: boolean;
-  /** Accent adds an orange hairline — use for selected / highlighted cards. */
   tone?: 'default' | 'accent';
   style?: StyleProp<ViewStyle>;
 }
@@ -57,7 +56,7 @@ export function Card({
 const styles = StyleSheet.create({
   base: {
     backgroundColor: colors.surface,
-    borderRadius: radius.md,
+    borderRadius: radius.lg,
     borderWidth: 1,
     borderColor: colors.border,
     ...shadows.card,

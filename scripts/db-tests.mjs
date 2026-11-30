@@ -49,19 +49,15 @@ check(
     migrationSql.includes(`extensions.similarity(word, other) >= ${PLACE_RULES.minScore}`) &&
     PLACE_RULES.skip.every((word) => migrationSql.includes(`'${word}'`)),
 );
-const licenceFiles = [
-  ['Fraunces', 'fraunces-OFL.txt'],
-  ['Figtree', 'figtree-OFL.txt'],
-  ['IBM Plex Mono', 'ibm-plex-mono-OFL.txt'],
-];
+const licenceFiles = [['Plus Jakarta Sans', 'plus-jakarta-sans-OFL.txt']];
 for (const [name, file] of licenceFiles) {
   const text = fs.readFileSync(new URL(`../assets/licenses/${file}`, import.meta.url), 'utf8');
   const bundled = FONT_LICENSES.find((license) => license.name === name);
   check(`${name} ships its OFL text`, bundled?.text === text && text.includes('SIL OPEN FONT LICENSE'));
 }
 check(
-  'IBM Plex keeps its reserved name in the notice',
-  FONT_LICENSES.some((license) => license.text.includes('Reserved Font Name "Plex"')),
+  'Plus Jakarta Sans names its authors',
+  FONT_LICENSES.some((license) => license.text.includes('Plus Jakarta Sans Project Authors')),
 );
 
 function check(name, condition, detail = '') {

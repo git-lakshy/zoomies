@@ -23,7 +23,7 @@ export function Chip({
   disabled = false,
   style,
 }: ChipProps) {
-  const foreground = selected ? colors.accent : colors.textSecondary;
+  const foreground = selected ? colors.text : colors.textSecondary;
 
   return (
     <Pressable
@@ -35,8 +35,8 @@ export function Chip({
       style={({ pressed }) => [
         styles.base,
         {
-          backgroundColor: selected ? colors.accentSoft : colors.transparent,
-          borderColor: selected ? colors.accent : colors.border,
+          backgroundColor: selected ? colors.yellow : colors.transparent,
+          borderColor: selected ? colors.yellowPressed : colors.border,
           opacity: disabled ? 0.45 : pressed ? 0.75 : 1,
         },
         style,

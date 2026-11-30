@@ -11,8 +11,7 @@ export default function FontLicencesScreen() {
       <ScreenHeader title="Font licences" />
       <View style={styles.copy}>
         <Text variant="body">
-          Fraunces, Figtree, and IBM Plex Mono ship with this app under the SIL Open Font License
-          1.1. IBM Plex Mono keeps the reserved font name Plex.
+          Plus Jakarta Sans ships with this app under the SIL Open Font License 1.1.
         </Text>
         {FONT_LICENSES.map((license) => (
           <View key={license.name} style={styles.block}>

@@ -239,7 +239,7 @@ function LiveHome() {
                       />
                       <Button
                         label="Accept"
-                        variant="ink"
+                        variant="highlight"
                         size="compact"
                         hitSlop={spacing[1]}
                         loading={busy === request.id && declineId == null}
@@ -464,7 +464,7 @@ function Actions({ disabled = false }: { disabled?: boolean }) {
           <Button
             key={item.label}
             label={item.label}
-            variant="secondary"
+            variant={item.label === 'Offer seats' ? 'highlight' : 'secondary'}
             size="sm"
             disabled={disabled}
             onPress={() => router.push(item.href)}

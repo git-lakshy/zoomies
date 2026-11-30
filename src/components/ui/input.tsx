@@ -149,7 +149,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     backgroundColor: colors.input,
     borderWidth: 1,
-    borderRadius: radius.md,
+    borderRadius: radius.lg,
     paddingHorizontal: spacing[3] + 2,
     paddingVertical: spacing[3],
   },

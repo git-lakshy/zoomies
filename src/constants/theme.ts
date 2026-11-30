@@ -5,50 +5,52 @@ import { Platform, type TextStyle, type ViewStyle } from 'react-native';
  */
 
 export const colors = {
-  background: '#F3EEE6',
-  surface: '#FFFCF8',
-  surfaceRaised: '#FFFCF8',
-  input: '#FFFCF8',
-  border: '#E0D5C6',
-  borderStrong: '#C9B8A4',
+  background: '#F5F7FB',
+  surface: '#FFFFFF',
+  surfaceRaised: '#FFFFFF',
+  input: '#FFFFFF',
+  border: '#E3E7EF',
+  borderStrong: '#C5CEDD',
 
-  accent: '#C43222',
-  accentPressed: '#A3281C',
-  accentSoft: 'rgba(210, 59, 42, 0.10)',
+  accent: '#2251E8',
+  accentPressed: '#1A3FB8',
+  accentSoft: '#EAF0FF',
 
-  text: '#1C1612',
-  textSecondary: '#5E554C',
-  textMuted: '#6B5F54',
-  textInverse: '#FFFCF8',
+  yellow: '#FFC629',
+  yellowPressed: '#E0A800',
+  yellowInk: '#8A6400',
+  yellowSoft: '#FFF6D6',
 
-  success: '#1F7A4D',
-  successSoft: 'rgba(31, 122, 77, 0.12)',
-  danger: '#7A1F16',
-  dangerSoft: 'rgba(122, 31, 22, 0.10)',
-  info: '#24557A',
-  infoSoft: 'rgba(36, 85, 122, 0.12)',
-  warning: '#8A5A12',
-  warningSoft: 'rgba(138, 90, 18, 0.12)',
-  neutralSoft: 'rgba(94, 85, 76, 0.08)',
+  text: '#13161F',
+  textSecondary: '#5F6675',
+  textMuted: '#5F6675',
+  textInverse: '#FFFFFF',
 
-  offer: '#1F7A4D',
-  looking: '#24557A',
+  success: '#8A6400',
+  successSoft: '#FFF6D6',
+  danger: '#D93636',
+  dangerSoft: '#FDECEC',
+  info: '#2251E8',
+  infoSoft: '#EAF0FF',
+  warning: '#8A6400',
+  warningSoft: '#FFF6D6',
+  neutralSoft: 'rgba(19, 22, 31, 0.06)',
 
-  overlay: 'rgba(28, 22, 18, 0.46)',
+  offer: '#2251E8',
+  looking: '#8A6400',
+
+  overlay: 'rgba(19, 22, 31, 0.46)',
   transparent: 'transparent',
   white: '#FFFFFF',
-  black: '#1C1612',
+  black: '#13161F',
 } as const;
 
 export const fonts = {
-  regular: 'Figtree_400Regular',
-  medium: 'Figtree_500Medium',
-  semibold: 'Figtree_600SemiBold',
-  bold: 'Figtree_700Bold',
-  extrabold: 'Figtree_700Bold',
-  serif: 'Fraunces_600SemiBold',
-  serifBold: 'Fraunces_700Bold',
-  mono: 'IBMPlexMono_500Medium',
+  regular: 'PlusJakartaSans_400Regular',
+  medium: 'PlusJakartaSans_500Medium',
+  semibold: 'PlusJakartaSans_600SemiBold',
+  bold: 'PlusJakartaSans_700Bold',
+  extrabold: 'PlusJakartaSans_800ExtraBold',
 } as const;
 
 export const spacing = {
@@ -66,46 +68,47 @@ export const spacing = {
 } as const;
 
 export const radius = {
-  xs: 2,
-  sm: 4,
-  md: 8,
-  lg: 12,
+  xs: 4,
+  sm: 8,
+  md: 12,
+  lg: 16,
   full: 999,
 } as const;
 
 export const typography = {
   display: {
-    fontFamily: fonts.serifBold,
-    fontSize: 44,
-    lineHeight: 52,
+    fontFamily: fonts.extrabold,
+    fontSize: 32,
+    lineHeight: 40,
     letterSpacing: -0.8,
   },
   h1: {
-    fontFamily: fonts.serifBold,
-    fontSize: 34,
-    lineHeight: 42,
+    fontFamily: fonts.extrabold,
+    fontSize: 30,
+    lineHeight: 36,
     letterSpacing: -0.6,
   },
   h2: {
-    fontFamily: fonts.serif,
-    fontSize: 28,
-    lineHeight: 36,
+    fontFamily: fonts.bold,
+    fontSize: 24,
+    lineHeight: 30,
     letterSpacing: -0.4,
   },
   h3: {
-    fontFamily: fonts.semibold,
-    fontSize: 20,
-    lineHeight: 28,
+    fontFamily: fonts.bold,
+    fontSize: 18,
+    lineHeight: 24,
+    letterSpacing: -0.2,
   },
   route: {
-    fontFamily: fonts.serif,
-    fontSize: 22,
-    lineHeight: 28,
-    letterSpacing: -0.3,
+    fontFamily: fonts.semibold,
+    fontSize: 18,
+    lineHeight: 24,
+    letterSpacing: -0.2,
   },
   routeSm: {
-    fontFamily: fonts.serif,
-    fontSize: 17,
+    fontFamily: fonts.semibold,
+    fontSize: 16,
     lineHeight: 22,
     letterSpacing: -0.2,
   },
@@ -132,24 +135,38 @@ export const typography = {
   caption: {
     fontFamily: fonts.medium,
     fontSize: 12,
-    lineHeight: 18,
+    lineHeight: 16,
   },
   meta: {
-    fontFamily: fonts.mono,
+    fontFamily: fonts.semibold,
     fontSize: 13,
     lineHeight: 18,
+    fontVariant: ['tabular-nums'],
   },
   overline: {
     fontFamily: fonts.semibold,
     fontSize: 11,
     lineHeight: 16,
-    letterSpacing: 1.2,
+    letterSpacing: 0.6,
     textTransform: 'uppercase',
   },
 } satisfies Record<string, TextStyle>;
 
+const cardShadow = (Platform.select({
+  ios: {
+    shadowColor: colors.black,
+    shadowOpacity: 0.06,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 4 },
+  },
+  android: { elevation: 2 },
+  default: {
+    boxShadow: '0 4px 12px rgba(19, 22, 31, 0.06)',
+  },
+}) ?? {}) as ViewStyle;
+
 export const shadows = {
-  card: {} as ViewStyle,
+  card: cardShadow,
   floating: (Platform.select({
     ios: {
       shadowColor: colors.black,
@@ -158,7 +175,9 @@ export const shadows = {
       shadowOffset: { width: 0, height: 8 },
     },
     android: { elevation: 6 },
-    default: {},
+    default: {
+      boxShadow: '0 8px 24px rgba(19, 22, 31, 0.12)',
+    },
   }) ?? {}) as ViewStyle,
 } as const;
 
@@ -175,8 +194,8 @@ export const opacity = {
 } as const;
 
 export const duration = {
-  fast: 160,
-  normal: 240,
+  fast: 120,
+  normal: 180,
 } as const;
 
 export const theme = {

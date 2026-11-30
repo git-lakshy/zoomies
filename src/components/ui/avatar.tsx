@@ -16,7 +16,7 @@ export interface AvatarProps {
   name?: string;
   uri?: string | null;
   size?: number;
-  /** Orange ring — used for the current user or highlighted hosts. */
+  /** Blue ring for the current user or a highlighted host. */
   ring?: boolean;
 }
 
