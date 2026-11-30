@@ -117,7 +117,7 @@ export function mapListingPayload(raw: Record<string, unknown>): ListingRecord {
     kind: (raw.kind as MatchKind) ?? (listingType === 'OFFER' ? 'OFFER' : 'LOOKING_STUDENT'),
     interestCount: Number(raw.interestCount ?? 0),
     commentCount: Number(raw.commentCount ?? 0),
-    viewerInterested: Boolean(raw.viewerInterested),
+    viewerInterested: raw.viewerInterested === true,
     hot: Number(raw.hot ?? 0),
   };
 }

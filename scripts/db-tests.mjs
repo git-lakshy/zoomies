@@ -211,12 +211,39 @@ check(
 );
 
 const interested = await withUser(ids.riderB);
+const before = await interested.query(
+  `select payload->>'id' as id, (payload->>'viewerInterested')::boolean as marked
+   from public.browse_listings('NEW', 'ALL', '', 50, null, 0, null, null) payload`,
+);
+const untouched = before.rows.find((row) => row.id !== commentListing && row.marked === false);
 const interest = await interested.query(
   `insert into public.listing_interest (listing_id, user_id) values ($1, $2) returning listing_id`,
   [commentListing, ids.riderB],
 );
 check('interest inserts for the signed-in student', interest.rowCount === 1);
+const marked = await interested.query(
+  `select payload->>'id' as id, (payload->>'viewerInterested')::boolean as marked
+   from public.browse_listings('NEW', 'ALL', '', 50, null, 0, null, null) payload
+   where payload->>'id' = any($1::text[])`,
+  [[commentListing, untouched?.id].filter(Boolean)],
+);
+const markedIds = new Set(marked.rows.filter((row) => row.marked).map((row) => row.id));
+check(
+  'interest shows only on the ride that student marked',
+  markedIds.has(commentListing) && (untouched == null || !markedIds.has(untouched.id)),
+  [...markedIds].join(','),
+);
 await finish(interested, true);
+
+const unmarked = await withUser(ids.host);
+const theirs = await unmarked.query(
+  `select (payload->>'viewerInterested')::boolean as marked
+   from public.browse_listings('NEW', 'ALL', '', 50, null, 0, null, null) payload
+   where payload->>'id' = $1`,
+  [commentListing],
+);
+check('another student does not see that interest as theirs', theirs.rows[0]?.marked === false);
+await finish(unmarked, false);
 
 const reporter = await withUser(ids.riderA);
 const report = await reporter.query(
