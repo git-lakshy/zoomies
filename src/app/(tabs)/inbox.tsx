@@ -5,7 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { useAuth } from '@/components/auth/auth-provider';
 import { Screen } from '@/components/layout/screen';
 import { PressableScale } from '@/components/motion/pressable-scale';
-import { EmptyState, ErrorState, LoadingState, Text } from '@/components/ui';
+import { EmptyState, ErrorState, LoadingState, ScreenHeader, Text } from '@/components/ui';
 import { colors, spacing } from '@/constants/theme';
 import { timeAgo } from '@/lib/format';
 import type { InboxThread } from '@/lib/map';
@@ -19,18 +19,21 @@ export default function InboxScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const load = useCallback(async (quiet?: boolean) => {
-    if (!session) return;
-    if (quiet !== true) setLoading(true);
-    setError(null);
-    try {
-      setThreads(await loadInbox());
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Could not load messages');
-    } finally {
-      setLoading(false);
-    }
-  }, [session]);
+  const load = useCallback(
+    async (quiet?: boolean) => {
+      if (!session) return;
+      if (quiet !== true) setLoading(true);
+      setError(null);
+      try {
+        setThreads(await loadInbox());
+      } catch (caught) {
+        setError(caught instanceof Error ? caught.message : 'Could not load messages');
+      } finally {
+        setLoading(false);
+      }
+    },
+    [session],
+  );
 
   useEffect(() => {
     const timer = setTimeout(load, 0);
@@ -39,8 +42,7 @@ export default function InboxScreen() {
 
   if (!session) {
     return (
-      <Screen edges={['top']}>
-        <Text variant="h2">Inbox</Text>
+      <Screen edges={['top']} header={<ScreenHeader title="Inbox" showBack={false} tone="brand" />}>
         <EmptyState
           title="Log in to read messages"
           message="Ride chats and cab coordination show up here."
@@ -55,6 +57,7 @@ export default function InboxScreen() {
     <Screen
       scroll
       edges={['top']}
+      header={<ScreenHeader title="Inbox" showBack={false} tone="brand" />}
       contentContainerStyle={styles.content}
       refreshing={refreshing}
       onRefresh={() => {
@@ -62,7 +65,6 @@ export default function InboxScreen() {
         load(true).finally(() => setRefreshing(false));
       }}
     >
-      <Text variant="h2">Inbox</Text>
       {loading ? <LoadingState label="Loading messages…" /> : null}
       {error ? <ErrorState title="Inbox unavailable" message={error} onRetry={load} /> : null}
       {!loading && !error && threads.length === 0 ? (

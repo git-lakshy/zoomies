@@ -23,7 +23,7 @@ import {
   Text,
 } from '@/components/ui';
 import { APP } from '@/constants/config';
-import { colors, radius, spacing } from '@/constants/theme';
+import { colors, layout, radius, spacing } from '@/constants/theme';
 import {
   activity,
   currentUser,
@@ -81,38 +81,41 @@ function LiveHome() {
   const [declineId, setDeclineId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
-  const load = useCallback(async (quiet?: boolean) => {
-    if (!profile) return;
-    if (quiet !== true) setLoading(true);
-    setError(null);
-    try {
-      const [mine, memberships, inboxNotes, incoming] = await Promise.all([
-        loadOwnedListings(profile.id),
-        loadMyMemberships(profile.id),
-        loadNotifications(),
-        loadMyRequests(),
-      ]);
-      const active = memberships.filter((row) => row.status === 'ACTIVE');
-      const joinedListings = await loadListingsByIds(active.map((row) => row.listingId));
-      const ownedIds = new Set(mine.map((listing) => listing.id));
-      const pending = incoming.filter(
-        (row) => row.status === 'PENDING' && ownedIds.has(row.listingId),
-      );
-      const students = await loadStudents(pending.map((row) => row.requesterId));
-      const seed = mine.find((listing) => listing.status === 'OPEN') ?? joinedListings[0];
-      const suggested = seed ? await suggestMatches(seed.id).catch(() => []) : [];
-      setOwned(mine);
-      setJoined(joinedListings);
-      setSuggestions(suggested.slice(0, 3));
-      setNotes(inboxNotes);
-      setRequests(pending);
-      setPeople(Object.fromEntries(students.map((person) => [person.id, person])));
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Could not load home');
-    } finally {
-      setLoading(false);
-    }
-  }, [profile]);
+  const load = useCallback(
+    async (quiet?: boolean) => {
+      if (!profile) return;
+      if (quiet !== true) setLoading(true);
+      setError(null);
+      try {
+        const [mine, memberships, inboxNotes, incoming] = await Promise.all([
+          loadOwnedListings(profile.id),
+          loadMyMemberships(profile.id),
+          loadNotifications(),
+          loadMyRequests(),
+        ]);
+        const active = memberships.filter((row) => row.status === 'ACTIVE');
+        const joinedListings = await loadListingsByIds(active.map((row) => row.listingId));
+        const ownedIds = new Set(mine.map((listing) => listing.id));
+        const pending = incoming.filter(
+          (row) => row.status === 'PENDING' && ownedIds.has(row.listingId),
+        );
+        const students = await loadStudents(pending.map((row) => row.requesterId));
+        const seed = mine.find((listing) => listing.status === 'OPEN') ?? joinedListings[0];
+        const suggested = seed ? await suggestMatches(seed.id).catch(() => []) : [];
+        setOwned(mine);
+        setJoined(joinedListings);
+        setSuggestions(suggested.slice(0, 3));
+        setNotes(inboxNotes);
+        setRequests(pending);
+        setPeople(Object.fromEntries(students.map((person) => [person.id, person])));
+      } catch (caught) {
+        setError(caught instanceof Error ? caught.message : 'Could not load home');
+      } finally {
+        setLoading(false);
+      }
+    },
+    [profile],
+  );
 
   useEffect(() => {
     const timer = setTimeout(load, 0);
@@ -154,6 +157,9 @@ function LiveHome() {
     <Screen
       scroll
       edges={['top']}
+      header={
+        <Header name={profile?.fullName ?? 'there'} unread={unread} avatar={profile?.avatarUrl} />
+      }
       contentContainerStyle={styles.content}
       refreshing={refreshing}
       onRefresh={() => {
@@ -161,7 +167,6 @@ function LiveHome() {
         load(true).finally(() => setRefreshing(false));
       }}
     >
-      <Header name={profile?.fullName ?? 'there'} unread={unread} avatar={profile?.avatarUrl} />
       <Actions />
       {loading ? <SkeletonRows /> : null}
       {error ? <ErrorState title="Could not load home" message={error} onRetry={load} /> : null}
@@ -172,7 +177,9 @@ function LiveHome() {
               <NextRide
                 listing={next}
                 mine={next.creatorId === profile?.id}
-                onDetails={() => router.push({ pathname: '/listing/[id]', params: { id: next.id } })}
+                onDetails={() =>
+                  router.push({ pathname: '/listing/[id]', params: { id: next.id } })
+                }
                 onChat={async () => {
                   const threads = await loadInbox().catch(() => []);
                   const match = threads.find((thread) => thread.listingId === next.id);
@@ -195,7 +202,10 @@ function LiveHome() {
           <View style={styles.section}>
             <SectionHeader title="Needs you" />
             {requests.length === 0 ? (
-              <EmptyState title="No open requests" message="New asks for your seats show up here." />
+              <EmptyState
+                title="No open requests"
+                message="New asks for your seats show up here."
+              />
             ) : (
               requests.map((request) => {
                 const listing = owned.find((item) => item.id === request.listingId);
@@ -206,7 +216,10 @@ function LiveHome() {
                     <Pressable
                       accessibilityRole="button"
                       onPress={() =>
-                        router.push({ pathname: '/listing/[id]', params: { id: request.listingId } })
+                        router.push({
+                          pathname: '/listing/[id]',
+                          params: { id: request.listingId },
+                        })
                       }
                       style={styles.person}
                     >
@@ -239,7 +252,7 @@ function LiveHome() {
                       />
                       <Button
                         label="Accept"
-                        variant="highlight"
+                        variant="primary"
                         size="compact"
                         hitSlop={spacing[1]}
                         loading={busy === request.id && declineId == null}
@@ -350,12 +363,18 @@ function PreviewHome() {
   const offline = demoState === 'offline';
 
   return (
-    <Screen scroll edges={['top']} contentContainerStyle={styles.content}>
-      <Header
-        name={currentUser.fullName}
-        unread={unreadNotificationCount}
-        avatar={currentUser.avatarUrl}
-      />
+    <Screen
+      scroll
+      edges={['top']}
+      header={
+        <Header
+          name={currentUser.fullName}
+          unread={unreadNotificationCount}
+          avatar={currentUser.avatarUrl}
+        />
+      }
+      contentContainerStyle={styles.content}
+    >
       <Actions disabled={offline} />
       <Text variant="caption" color="muted">
         {MOCK_NOTICE}
@@ -409,10 +428,10 @@ function Header({
   return (
     <View style={styles.header}>
       <View style={styles.headerCopy}>
-        <Text variant="overline" color="muted">
+        <Text variant="overline" color="inverse">
           {APP.launchCollege.shortName} · {formatLongDate()}
         </Text>
-        <Text variant="h2" numberOfLines={1}>
+        <Text variant="h2" color="inverse" numberOfLines={1}>
           {firstName(name)}
         </Text>
       </View>
@@ -420,6 +439,7 @@ function Header({
         <View>
           <IconButton
             name="notifications-outline"
+            variant="inverse"
             accessibilityLabel={unread > 0 ? `Notifications, ${unread} unread` : 'Notifications'}
             onPress={() => router.push('/notifications')}
           />
@@ -505,7 +525,14 @@ function NextRide({
         <Text variant="route" color="secondary">
           {listing.destination}
         </Text>
-        <Text variant="meta">
+        <Text
+          variant="meta"
+          style={
+            formatJourneyDate(listing.departureDate) === 'Today'
+              ? { color: colors.yellowInk }
+              : undefined
+          }
+        >
           {formatJourneyDate(listing.departureDate)} · {formatClock(listing.departureTime)}
         </Text>
         <View style={styles.heroMeta}>
@@ -517,8 +544,20 @@ function NextRide({
           </Text>
         </View>
         <View style={styles.pair}>
-          <Button label="Open chat" variant="secondary" size="sm" onPress={onChat} style={styles.requestButton} />
-          <Button label="Details" variant="secondary" size="sm" onPress={onDetails} style={styles.requestButton} />
+          <Button
+            label="Open chat"
+            variant="secondary"
+            size="sm"
+            onPress={onChat}
+            style={styles.requestButton}
+          />
+          <Button
+            label="Details"
+            variant="secondary"
+            size="sm"
+            onPress={onDetails}
+            style={styles.requestButton}
+          />
         </View>
       </View>
     </View>
@@ -535,6 +574,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing[3],
+    backgroundColor: colors.accent,
+    paddingHorizontal: layout.screenPadding,
+    paddingVertical: spacing[3],
   },
   headerCopy: {
     flex: 1,
@@ -551,7 +593,7 @@ const styles = StyleSheet.create({
     width: spacing[2],
     height: spacing[2],
     borderRadius: radius.sm,
-    backgroundColor: colors.accent,
+    backgroundColor: colors.yellow,
   },
   actions: {
     gap: spacing[2],

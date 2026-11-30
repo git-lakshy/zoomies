@@ -7,7 +7,15 @@ import { useAuth } from '@/components/auth/auth-provider';
 import { Screen } from '@/components/layout/screen';
 import { PlaceSuggestions } from '@/components/listing/place-suggestions';
 import { RideRow } from '@/components/listing/ride-row';
-import { Button, EmptyState, ErrorState, SearchInput, SkeletonRows, Text } from '@/components/ui';
+import {
+  Button,
+  EmptyState,
+  ErrorState,
+  ScreenHeader,
+  SearchInput,
+  SkeletonRows,
+  Text,
+} from '@/components/ui';
 import { colors, radius, spacing } from '@/constants/theme';
 import { getCreator, listings, MOCK_NOTICE } from '@/data/mock';
 import { browseRides, toggleInterest } from '@/lib/rides';
@@ -37,20 +45,23 @@ export default function ExploreScreen() {
   const [error, setError] = useState<string | null>(null);
   const pageSize = 20;
 
-  const load = useCallback(async (quiet?: boolean) => {
-    if (!session) return;
-    if (quiet !== true) setLoading(true);
-    setError(null);
-    try {
-      const page = await browseRides(sort, type, query.trim(), { limit: pageSize, offset: 0 });
-      setRows(page);
-      setHasMore(page.length === pageSize);
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Could not load the board');
-    } finally {
-      setLoading(false);
-    }
-  }, [session, sort, type, query]);
+  const load = useCallback(
+    async (quiet?: boolean) => {
+      if (!session) return;
+      if (quiet !== true) setLoading(true);
+      setError(null);
+      try {
+        const page = await browseRides(sort, type, query.trim(), { limit: pageSize, offset: 0 });
+        setRows(page);
+        setHasMore(page.length === pageSize);
+      } catch (caught) {
+        setError(caught instanceof Error ? caught.message : 'Could not load the board');
+      } finally {
+        setLoading(false);
+      }
+    },
+    [session, sort, type, query],
+  );
 
   const loadMore = async () => {
     if (!session || loadingMore) return;
@@ -80,6 +91,9 @@ export default function ExploreScreen() {
     <Screen
       scroll
       edges={['top']}
+      header={
+        <ScreenHeader title="Leaving campus" subtitle="Board" showBack={false} tone="brand" />
+      }
       contentContainerStyle={styles.content}
       refreshing={refreshing}
       onRefresh={() => {
@@ -87,10 +101,6 @@ export default function ExploreScreen() {
         load(true).finally(() => setRefreshing(false));
       }}
     >
-      <Text variant="overline" color="muted">
-        Board
-      </Text>
-      <Text variant="h2">Leaving campus</Text>
       <SearchInput value={query} onChangeText={setQuery} placeholder="Airport, Majestic, Mysuru" />
       <PlaceSuggestions query={query} onPick={setQuery} bleed />
 

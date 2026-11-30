@@ -9,7 +9,7 @@ export interface IconButtonProps {
   onPress?: () => void;
   accessibilityLabel: string;
   size?: number;
-  variant?: 'surface' | 'ghost' | 'accent';
+  variant?: 'surface' | 'ghost' | 'accent' | 'inverse';
   disabled?: boolean;
   style?: StyleProp<ViewStyle>;
 }
@@ -18,12 +18,14 @@ const backgrounds = {
   surface: colors.surface,
   ghost: colors.transparent,
   accent: colors.accentSoft,
+  inverse: colors.transparent,
 } as const;
 
 const iconColors = {
   surface: colors.text,
   ghost: colors.textSecondary,
   accent: colors.accent,
+  inverse: colors.textInverse,
 } as const;
 
 export function IconButton({

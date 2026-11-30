@@ -11,7 +11,11 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
-import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue } from 'react-native-reanimated';
+import Animated, {
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+} from 'react-native-reanimated';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 
 import { setMotion, timeMotion } from '@/components/motion/spring';
@@ -27,6 +31,8 @@ export interface ScreenProps {
   edges?: Edge[];
   style?: StyleProp<ViewStyle>;
   contentContainerStyle?: StyleProp<ViewStyle>;
+  /** Full-width bar above the scroll area. */
+  header?: ReactNode;
   /** Pinned footer, rendered outside the scroll area (above the keyboard). */
   footer?: ReactNode;
   footerStyle?: StyleProp<ViewStyle>;
@@ -148,6 +154,7 @@ export function Screen({
   edges = DEFAULT_EDGES,
   style,
   contentContainerStyle,
+  header,
   footer,
   footerStyle,
   refreshing = false,
@@ -204,6 +211,7 @@ export function Screen({
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         keyboardVerticalOffset={0}
       >
+        {header}
         {body}
         {footer ? (
           <View

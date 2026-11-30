@@ -51,7 +51,9 @@ function spelledMatch(typed: string): string | null {
   const folded = foldPlace(trimmed);
   const known = [place.name, ...place.aliases].some((alias) => foldPlace(alias) === folded);
   if (known) return null;
-  const codes = place.aliases.filter((alias) => alias.length <= 3).map((alias) => alias.toUpperCase());
+  const codes = place.aliases
+    .filter((alias) => alias.length <= 3)
+    .map((alias) => alias.toUpperCase());
   const suffix = codes.length > 0 ? ` (${codes.join(', ')})` : '';
   return `You typed '${trimmed}'. Showing ${place.name}${suffix}`;
 }
@@ -74,8 +76,16 @@ export function ResultsView({ query }: { query: RideSearchQuery }) {
   const [attempt, setAttempt] = useState(0);
   const [hasMore, setHasMore] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
-  const { origin, destination, date, flexDays, timeWindow, travellers, transport: queryTransport, maxBudget } =
-    query;
+  const {
+    origin,
+    destination,
+    date,
+    flexDays,
+    timeWindow,
+    travellers,
+    transport: queryTransport,
+    maxBudget,
+  } = query;
 
   useEffect(() => {
     if (!session) return;
@@ -84,7 +94,16 @@ export function ResultsView({ query }: { query: RideSearchQuery }) {
       setLoading(true);
       setError(null);
       searchRides(
-        { origin, destination, date, flexDays, timeWindow, travellers, transport: queryTransport, maxBudget },
+        {
+          origin,
+          destination,
+          date,
+          flexDays,
+          timeWindow,
+          travellers,
+          transport: queryTransport,
+          maxBudget,
+        },
         { limit: 20, offset: 0 },
       )
         .then((found) => {
@@ -157,11 +176,17 @@ export function ResultsView({ query }: { query: RideSearchQuery }) {
   const open = (id: string) => router.push({ pathname: '/listing/[id]', params: { id } });
 
   return (
-    <Screen scroll contentContainerStyle={styles.content}>
-      <ScreenHeader
-        title="Results"
-        subtitle={`${formatJourneyDate(query.date)} · ${timeWindowLabel(query.timeWindow)}`}
-      />
+    <Screen
+      scroll
+      header={
+        <ScreenHeader
+          tone="brand"
+          title={`${shownPlace(query.origin)} → ${shownPlace(query.destination)}`}
+          subtitle={`${formatJourneyDate(query.date)} · ${timeWindowLabel(query.timeWindow)}`}
+        />
+      }
+      contentContainerStyle={styles.content}
+    >
       <View style={styles.page}>
         <View style={styles.queryCard}>
           <Text variant="route">
@@ -170,10 +195,10 @@ export function ResultsView({ query }: { query: RideSearchQuery }) {
           {[spelledMatch(query.origin), spelledMatch(query.destination)]
             .filter((line): line is string => line != null)
             .map((line) => (
-            <Text key={line} variant="caption" color="secondary">
-              {line}
-            </Text>
-          ))}
+              <Text key={line} variant="caption" color="secondary">
+                {line}
+              </Text>
+            ))}
         </View>
         {!session ? (
           <Text variant="caption" color="muted">

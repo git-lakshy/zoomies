@@ -54,8 +54,7 @@ export default function NotificationsScreen() {
   };
 
   return (
-    <Screen scroll>
-      <ScreenHeader title="Notifications" />
+    <Screen scroll header={<ScreenHeader title="Notifications" tone="brand" />}>
       {session ? (
         <Pressable
           accessibilityRole="button"

@@ -5,9 +5,23 @@ import { StyleSheet, View } from 'react-native';
 import { useAuth } from '@/components/auth/auth-provider';
 import { Screen } from '@/components/layout/screen';
 import { RideRow } from '@/components/listing/ride-row';
-import { Button, Chip, EmptyState, ErrorState, SkeletonRows, Text } from '@/components/ui';
+import {
+  Button,
+  Chip,
+  EmptyState,
+  ErrorState,
+  ScreenHeader,
+  SkeletonRows,
+  Text,
+} from '@/components/ui';
 import { colors, radius, spacing } from '@/constants/theme';
-import { departureHasPassed, formatClock, formatJourneyDate, formatMoney, statusWord } from '@/lib/format';
+import {
+  departureHasPassed,
+  formatClock,
+  formatJourneyDate,
+  formatMoney,
+  statusWord,
+} from '@/lib/format';
 import { loadListingsByIds, loadMyMemberships, loadOwnedListings, loadStudents } from '@/lib/rides';
 import type { StudentProfile, TravelListing } from '@/types/domain';
 
@@ -32,30 +46,33 @@ export default function MyRidesScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const load = useCallback(async (quiet?: boolean) => {
-    if (!profile) return;
-    if (quiet !== true) setLoading(true);
-    setError(null);
-    try {
-      const [mine, memberships] = await Promise.all([
-        loadOwnedListings(profile.id),
-        loadMyMemberships(profile.id),
-      ]);
-      const joinedIds = memberships
-        .filter((row) => row.status === 'ACTIVE')
-        .map((row) => row.listingId);
-      const joinedListings = await loadListingsByIds(joinedIds);
-      const riding = joinedListings.filter((listing) => listing.creatorId !== profile.id);
-      const students = await loadStudents(riding.map((listing) => listing.creatorId));
-      setOwned(mine);
-      setJoined(riding);
-      setPeople(Object.fromEntries(students.map((person) => [person.id, person])));
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Could not load your rides');
-    } finally {
-      setLoading(false);
-    }
-  }, [profile]);
+  const load = useCallback(
+    async (quiet?: boolean) => {
+      if (!profile) return;
+      if (quiet !== true) setLoading(true);
+      setError(null);
+      try {
+        const [mine, memberships] = await Promise.all([
+          loadOwnedListings(profile.id),
+          loadMyMemberships(profile.id),
+        ]);
+        const joinedIds = memberships
+          .filter((row) => row.status === 'ACTIVE')
+          .map((row) => row.listingId);
+        const joinedListings = await loadListingsByIds(joinedIds);
+        const riding = joinedListings.filter((listing) => listing.creatorId !== profile.id);
+        const students = await loadStudents(riding.map((listing) => listing.creatorId));
+        setOwned(mine);
+        setJoined(riding);
+        setPeople(Object.fromEntries(students.map((person) => [person.id, person])));
+      } catch (caught) {
+        setError(caught instanceof Error ? caught.message : 'Could not load your rides');
+      } finally {
+        setLoading(false);
+      }
+    },
+    [profile],
+  );
 
   useEffect(() => {
     const timer = setTimeout(load, 0);
@@ -64,8 +81,10 @@ export default function MyRidesScreen() {
 
   if (!session) {
     return (
-      <Screen edges={['top']}>
-        <Text variant="h2">My rides</Text>
+      <Screen
+        edges={['top']}
+        header={<ScreenHeader title="My rides" showBack={false} tone="brand" />}
+      >
         <EmptyState
           title="Log in to see your rides"
           message="Hosting, seats you joined, and requests live here."
@@ -90,12 +109,13 @@ export default function MyRidesScreen() {
 
   const open = (id: string) => router.push({ pathname: '/listing/[id]', params: { id } });
   const personFor = (listing: TravelListing): StudentProfile | undefined =>
-    listing.creatorId === profile?.id ? profile ?? undefined : people[listing.creatorId];
+    listing.creatorId === profile?.id ? (profile ?? undefined) : people[listing.creatorId];
 
   return (
     <Screen
       scroll
       edges={['top']}
+      header={<ScreenHeader title="My rides" showBack={false} tone="brand" />}
       contentContainerStyle={styles.content}
       refreshing={refreshing}
       onRefresh={() => {
@@ -103,7 +123,6 @@ export default function MyRidesScreen() {
         load(true).finally(() => setRefreshing(false));
       }}
     >
-      <Text variant="h2">My rides</Text>
       <View style={styles.filters}>
         <Chip label="Upcoming" selected={when === 'upcoming'} onPress={() => setWhen('upcoming')} />
         <Chip label="Past" selected={when === 'past'} onPress={() => setWhen('past')} />
@@ -124,7 +143,14 @@ export default function MyRidesScreen() {
                 <Text variant="route" color="secondary">
                   {hero.destination}
                 </Text>
-                <Text variant="meta">
+                <Text
+                  variant="meta"
+                  style={
+                    formatJourneyDate(hero.departureDate) === 'Today'
+                      ? { color: colors.yellowInk }
+                      : undefined
+                  }
+                >
                   {formatJourneyDate(hero.departureDate)} · {formatClock(hero.departureTime)}
                 </Text>
                 <View style={styles.heroMeta}>
@@ -135,7 +161,12 @@ export default function MyRidesScreen() {
                     {formatMoney(hero.listingType === 'OFFER' ? hero.expectedContribution : null)}
                   </Text>
                 </View>
-                <Button label="Details" variant="secondary" size="sm" onPress={() => open(hero.id)} />
+                <Button
+                  label="Details"
+                  variant="secondary"
+                  size="sm"
+                  onPress={() => open(hero.id)}
+                />
               </View>
             </View>
           ) : null}
