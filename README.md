@@ -2,7 +2,17 @@
 
 Shared rides for students of one college. Post the seats you have, or say you need one, and sort out the rest in the ride chat. Zoomies does not run rides or handle money.
 
-![Zoomies](docs/showcase.png)
+![Zoomies in 14 seconds: dragging the road to pick an hour, then a ride chat](docs/media/zoomies.gif)
+
+[Watch the full video](docs/media/zoomies.mp4) (49 seconds) or [read how it was made](docs/project.md).
+
+|                                                                 |                                                            |
+| --------------------------------------------------------------- | ---------------------------------------------------------- |
+| ![Home at four hours](docs/media/02-the-hour-is-the-colour.jpg) | ![Finding a ride](docs/media/03-find-a-ride.jpg)           |
+| ![Asking for a seat](docs/media/04-ask-for-a-seat.jpg)          | ![Picking the hour](docs/media/05-pick-the-hour.jpg)       |
+| ![Ride chat](docs/media/06-ride-chat.jpg)                       | ![A student's page](docs/media/07-know-who-is-driving.jpg) |
+
+Built with React Native, Expo, TypeScript, Reanimated and Supabase.
 
 ## Run it
 
@@ -83,3 +93,7 @@ eas build --profile preview --platform android
 The build reads `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY` from the EAS `preview` environment. Never put the service-role key in an `EXPO_PUBLIC_` variable.
 
 Accounts are limited to `@dsce.edu.in`. The rule lives in the database, so another college can be added without changing the app.
+
+## Who made it
+
+[Pragya Bansal](https://github.com/pragya-bansal/zoomies) started Zoomies and wrote the first app. [Lakshy Choudhary](https://github.com/git-lakshy) built the database, the features and the redesign in this repository.
