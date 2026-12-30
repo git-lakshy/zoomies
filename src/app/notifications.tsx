@@ -1,159 +1,164 @@
-import { useRouter } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useRouter, type Href } from 'expo-router';
+import { StyleSheet, View } from 'react-native';
 
-import { useAuth } from '@/components/auth/auth-provider';
+import { noteUrl, useAlerts } from '@/components/alerts/alerts-provider';
+import { noteLook, noteTitle } from '@/components/alerts/note-look';
 import { Screen } from '@/components/layout/screen';
-import { EmptyState, ErrorState, LoadingState, ScreenHeader, Text } from '@/components/ui';
-import { colors, spacing } from '@/constants/theme';
-import { activity as previewActivity, notifications as previewNotes } from '@/data/mock';
-import { timeAgo } from '@/lib/format';
 import {
-  loadNotifications,
-  markAllNotificationsRead,
-  markNotificationRead,
-  type NoteRow,
-} from '@/lib/rides';
+  Button,
+  Empty,
+  ErrorNote,
+  Header,
+  Icon,
+  IconButton,
+  RowSkeleton,
+  Tap,
+  Text,
+} from '@/components/ui';
+import { colors, radius, space } from '@/constants/theme';
+import { api } from '@/lib/api';
+import { clockOf, dateOnly, dayLabel, timeAgo } from '@/lib/format';
+import { useLoad } from '@/lib/use-load';
+import type { Note } from '@/types/domain';
+
+/** Several messages from one chat become a single row. */
+function fold(notes: Note[]): { note: Note; times: number }[] {
+  const rows: { note: Note; times: number }[] = [];
+  for (const note of notes) {
+    const same = rows.find(
+      (row) =>
+        note.type === 'NEW_MESSAGE' &&
+        row.note.type === 'NEW_MESSAGE' &&
+        row.note.conversationId === note.conversationId &&
+        Boolean(row.note.readAt) === Boolean(note.readAt),
+    );
+    if (same) same.times += 1;
+    else rows.push({ note, times: 1 });
+  }
+  return rows;
+}
 
 export default function NotificationsScreen() {
   const router = useRouter();
-  const { session } = useAuth();
-  const [notes, setNotes] = useState<NoteRow[]>([]);
-  const [loading, setLoading] = useState(Boolean(session));
-  const [error, setError] = useState<string | null>(null);
+  const { refresh } = useAlerts();
+  const alerts = useLoad('alerts', () => api().loadNotes());
+  const rows = fold(alerts.data ?? []);
+  const unread = rows.some((row) => !row.note.readAt);
+  const now = new Date().toISOString();
 
-  const load = useCallback(async () => {
-    if (!session) return;
-    setLoading(true);
-    setError(null);
-    try {
-      setNotes(await loadNotifications());
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Could not load notifications');
-    } finally {
-      setLoading(false);
-    }
-  }, [session]);
-
-  useEffect(() => {
-    const timer = setTimeout(load, 0);
-    return () => clearTimeout(timer);
-  }, [load]);
-
-  const open = async (note: NoteRow) => {
-    if (!note.readAt) {
-      await markNotificationRead(note.id).catch(() => undefined);
-    }
-    if (note.conversationId) {
-      router.push({ pathname: '/thread/[id]', params: { id: note.conversationId } });
-      return;
-    }
-    if (note.listingId) {
-      router.push({ pathname: '/listing/[id]', params: { id: note.listingId } });
-    }
+  const open = (note: Note) => {
+    alerts.setData((old) =>
+      old.map((one) => (one.id === note.id ? { ...one, readAt: one.readAt ?? now } : one)),
+    );
+    if (!note.readAt)
+      api()
+        .markNoteRead(note.id)
+        .then(refresh)
+        .catch(() => undefined);
+    router.push(noteUrl(note) as Href);
+  };
+  const readAll = () => {
+    const before = alerts.data;
+    alerts.setData((old) => old.map((one) => ({ ...one, readAt: one.readAt ?? now })));
+    api()
+      .markNotesRead()
+      .then(refresh)
+      .catch(() => alerts.setData(() => before ?? []));
   };
 
   return (
-    <Screen scroll header={<ScreenHeader title="Notifications" tone="brand" />}>
-      {session ? (
-        <Pressable
-          accessibilityRole="button"
-          onPress={async () => {
-            await markAllNotificationsRead();
-            load();
-          }}
-          style={styles.mark}
-        >
-          <Text variant="label" color="accent">
-            Mark all read
-          </Text>
-        </Pressable>
+    <Screen
+      header={
+        <Header
+          title="Alerts"
+          right={
+            <IconButton
+              name="settings-outline"
+              label="Alert settings"
+              onPress={() => router.push('/alerts')}
+            />
+          }
+        />
+      }
+      refreshing={alerts.refreshing}
+      onRefresh={alerts.refresh}
+    >
+      {alerts.error ? <ErrorNote message={alerts.error} onRetry={alerts.retry} /> : null}
+      {alerts.loading ? <RowSkeleton count={4} /> : null}
+      {alerts.data && rows.length === 0 ? (
+        <Empty
+          vehicle="scooter"
+          title="All quiet"
+          message="You get an alert when someone asks for a seat, answers you, or writes in a chat."
+        />
       ) : null}
-      {!session ? (
-        <View style={styles.list}>
-          <Text variant="caption" color="muted">
-            Preview
-          </Text>
-          {previewNotes.map((note) => (
-            <View key={note.id} style={styles.row}>
-              <Text variant="label">{note.title}</Text>
-              <Text variant="bodySm" color="secondary">
-                {note.body}
+      {unread ? (
+        <Button
+          label="Mark all as read"
+          kind="soft"
+          size="sm"
+          onPage
+          onPress={readAll}
+          style={styles.all}
+        />
+      ) : null}
+      {rows.map(({ note, times }, index) => {
+        const look = noteLook(note.type);
+        const day = dayLabel(dateOnly(new Date(note.createdAt)));
+        const before = rows[index - 1]?.note.createdAt;
+        const newDay = !before || dayLabel(dateOnly(new Date(before))) !== day;
+        const fresh = !note.readAt;
+        return (
+          <View key={note.id} style={styles.item}>
+            {newDay ? (
+              <Text variant="label" color="soft" style={styles.day}>
+                {day}
               </Text>
-            </View>
-          ))}
-          {previewActivity.slice(0, 2).map((item) => (
-            <View key={item.id} style={styles.row}>
-              <Text variant="label">{item.title}</Text>
-              <Text variant="bodySm" color="secondary">
-                {item.detail}
-              </Text>
-            </View>
-          ))}
-        </View>
-      ) : null}
-      {loading ? <LoadingState label="Loading notifications…" /> : null}
-      {error ? (
-        <ErrorState title="Notifications unavailable" message={error} onRetry={load} />
-      ) : null}
-      {session && !loading && !error && notes.length === 0 ? (
-        <EmptyState title="All quiet" message="Seat requests and messages land here." />
-      ) : null}
-      {session && !loading
-        ? notes.map((note) => (
-            <Pressable
-              key={note.id}
-              accessibilityRole="button"
+            ) : null}
+            <Tap
+              accessibilityLabel={`${fresh ? 'New. ' : ''}${noteTitle(note)}. ${note.body}`}
+              depth={0.985}
               onPress={() => open(note)}
-              style={({ pressed }) => [styles.row, pressed ? { opacity: 0.6 } : null]}
+              style={[styles.row, fresh ? null : styles.read]}
             >
-              <View style={styles.titleRow}>
-                <Text variant="label" style={styles.title}>
-                  {note.title}
-                </Text>
-                <Text variant="caption" color="muted">
-                  {timeAgo(note.createdAt)}
+              <View style={[styles.icon, { backgroundColor: look.fill }]}>
+                <Icon name={look.icon} size={20} color={look.ink} />
+              </View>
+              <View style={styles.copy}>
+                <View style={styles.top}>
+                  <Text variant={fresh ? 'strong' : 'body'} numberOfLines={1} style={styles.grow}>
+                    {times > 1 ? `${times} new messages` : noteTitle(note)}
+                  </Text>
+                  <Text variant="tiny" color="muted">
+                    {day === 'Today' ? timeAgo(note.createdAt) : clockOf(note.createdAt)}
+                  </Text>
+                </View>
+                <Text variant="small" color="soft" numberOfLines={2}>
+                  {note.body}
                 </Text>
               </View>
-              <Text variant="bodySm" color="secondary">
-                {note.body}
-              </Text>
-              {!note.readAt ? <View style={styles.unread} /> : null}
-            </Pressable>
-          ))
-        : null}
+            </Tap>
+          </View>
+        );
+      })}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  list: {
-    marginTop: spacing[3],
-  },
-  mark: {
-    alignSelf: 'flex-start',
-    minHeight: 44,
-    justifyContent: 'center',
-  },
+  all: { alignSelf: 'flex-start' },
+  item: { gap: space.sm, marginBottom: -space.sm },
+  day: { paddingLeft: 4, paddingTop: space.xs },
   row: {
-    gap: 2,
-    paddingVertical: spacing[3],
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border,
-  },
-  titleRow: {
     flexDirection: 'row',
-    gap: spacing[3],
-    alignItems: 'baseline',
+    gap: space.md,
+    padding: 14,
+    borderRadius: radius.lg,
+    backgroundColor: colors.card,
   },
-  title: {
-    flex: 1,
-  },
-  unread: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: colors.accent,
-    marginTop: spacing[1],
-  },
+  read: { backgroundColor: 'transparent' },
+  icon: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
+  copy: { flex: 1, minWidth: 0 },
+  top: { flexDirection: 'row', alignItems: 'baseline', gap: space.sm },
+  grow: { flex: 1 },
 });

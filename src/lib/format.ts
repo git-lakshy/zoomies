@@ -1,129 +1,140 @@
-/**
- * Small, dependency-free formatting helpers for dates, times and money.
- * Mock data uses relative dates, so these helpers must stay timezone-safe.
- */
+/** Dates, times and money in the words the app uses. */
 
-const DAYS_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
-const MONTHS_SHORT = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'May',
-  'Jun',
-  'Jul',
-  'Aug',
-  'Sep',
-  'Oct',
-  'Nov',
-  'Dec',
-] as const;
+import type { StudentProfile } from '@/types/domain';
 
-/** Parse `YYYY-MM-DD` as a local calendar date (never UTC). */
+const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const DAY_MS = 86_400_000;
+
+const pad = (value: number) => String(value).padStart(2, '0');
+
+/** Local calendar date as `YYYY-MM-DD`. */
+export function dateOnly(date: Date): string {
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+export function dateOnlyFromOffset(days: number, from: Date = new Date()): string {
+  return dateOnly(new Date(from.getFullYear(), from.getMonth(), from.getDate() + days));
+}
+
+/** `YYYY-MM-DD` as local midnight, never UTC. */
 export function parseDateOnly(value: string): Date {
   const [year, month, day] = value.split('-').map(Number);
   return new Date(year ?? 1970, (month ?? 1) - 1, day ?? 1);
 }
 
-function startOfToday(): Date {
-  const now = new Date();
-  return new Date(now.getFullYear(), now.getMonth(), now.getDate());
-}
-
-function pad(value: number): string {
-  return String(value).padStart(2, '0');
-}
-
-/** Local calendar date offset from today, `YYYY-MM-DD`. */
-export function dateOnlyFromOffset(offsetDays: number, base: Date = new Date()): string {
-  const date = new Date(base.getFullYear(), base.getMonth(), base.getDate());
-  date.setDate(date.getDate() + offsetDays);
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-}
-
-/** "Mon, 24 Nov" from a `YYYY-MM-DD` value. */
-export function formatFullDate(value: string): string {
-  const date = parseDateOnly(value);
-  return `${DAYS_SHORT[date.getDay()] ?? ''}, ${date.getDate()} ${
-    MONTHS_SHORT[date.getMonth()] ?? ''
-  }`.trim();
-}
-
-/** "Today", "Tomorrow", "Mon", or "24 Nov". */
-export function formatJourneyDate(value: string): string {
-  const date = parseDateOnly(value);
-  const today = startOfToday();
-  const diffDays = Math.round((date.getTime() - today.getTime()) / 86_400_000);
-
-  if (diffDays === 0) return 'Today';
-  if (diffDays === 1) return 'Tomorrow';
-  if (diffDays === -1) return 'Yesterday';
-  if (diffDays > 1 && diffDays < 7) return DAYS_SHORT[date.getDay()] ?? '';
-  return `${date.getDate()} ${MONTHS_SHORT[date.getMonth()] ?? ''}`.trim();
-}
-
-export function countLabel(count: number, singular: string, plural = `${singular}s`): string {
-  return `${count} ${count === 1 ? singular : plural}`;
-}
-
-export function departureHasPassed(date: string, time: string, now: Date = new Date()): boolean {
-  const [year, month, day] = date.split('-').map(Number);
+export function departsAt(date: string, time: string): Date {
   const [hour, minute] = time.split(':').map(Number);
-  const when = new Date(year ?? 1970, (month ?? 1) - 1, day ?? 1, hour ?? 0, minute ?? 0);
-  return when.getTime() <= now.getTime();
+  const when = parseDateOnly(date);
+  when.setHours(hour ?? 0, minute ?? 0, 0, 0);
+  return when;
 }
 
-/** "18:30" → "6:30 PM". */
-export function formatClock(value: string): string {
-  const [hourRaw, minuteRaw] = value.split(':').map(Number);
-  const hour = hourRaw ?? 0;
-  const minute = minuteRaw ?? 0;
-  const suffix = hour >= 12 ? 'PM' : 'AM';
-  const hour12 = hour % 12 === 0 ? 12 : hour % 12;
-  return `${hour12}:${pad(minute)} ${suffix}`;
+export function hasLeft(ride: { departureDate: string; departureTime: string }, now = new Date()) {
+  return departsAt(ride.departureDate, ride.departureTime).getTime() <= now.getTime();
 }
 
-/** "Sat, 22 Nov" for the Home header. */
-export function formatLongDate(date: Date = new Date()): string {
-  return `${DAYS_SHORT[date.getDay()] ?? ''}, ${date.getDate()} ${
-    MONTHS_SHORT[date.getMonth()] ?? ''
-  }`.trim();
+function daysFromToday(value: string, now: Date): number {
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  return Math.round((parseDateOnly(value).getTime() - today.getTime()) / DAY_MS);
 }
 
-/** Compact relative time for activity and notifications. */
-export function timeAgo(iso: string, now: number = Date.now()): string {
-  const diffMs = Math.max(0, now - new Date(iso).getTime());
-  const minutes = Math.floor(diffMs / 60_000);
-
-  if (minutes < 1) return 'Just now';
-  if (minutes < 60) return `${minutes}m ago`;
-
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours}h ago`;
-
-  const days = Math.floor(hours / 24);
-  if (days === 1) return 'Yesterday';
-  if (days < 7) return `${days}d ago`;
-
-  return formatJourneyDate(iso.slice(0, 10));
+/** "Today", "Tomorrow", "Friday", then "14 Jan". */
+export function dayLabel(value: string, now = new Date()): string {
+  const days = daysFromToday(value, now);
+  if (days === 0) return 'Today';
+  if (days === 1) return 'Tomorrow';
+  if (days === -1) return 'Yesterday';
+  const date = parseDateOnly(value);
+  if (days > 1 && days < 7) return DAYS[date.getDay()] ?? '';
+  return `${date.getDate()} ${MONTHS[date.getMonth()] ?? ''}`;
 }
 
-/** `₹250`, or "Free" when there is no contribution. */
-export function formatMoney(value?: number | null): string {
-  return value == null ? 'Free' : `₹${value}`;
+/** "Tomorrow, Thu 31 Dec" or "Friday, 1 Jan": the relative word and the date, without repeating. */
+export function fullDay(value: string, now = new Date()): string {
+  const label = dayLabel(value, now);
+  const [, date, month] = shortDate(value).split(' ');
+  return DAYS.includes(label)
+    ? `${label}, ${date} ${month}`
+    : /\d/.test(label)
+      ? shortDate(value)
+      : `${label}, ${shortDate(value)}`;
 }
 
-/** OPEN → "Open", and the other listing statuses in the same words. */
-export function statusWord(status: string): string {
-  if (status === 'OPEN') return 'Open';
-  if (status === 'FULL') return 'Full';
-  if (status === 'CLOSED') return 'Closed';
-  if (status === 'CANCELLED') return 'Cancelled';
-  if (status === 'COMPLETED') return 'Completed';
-  return status;
+/** "Fri 2 Jan" */
+export function shortDate(value: string): string {
+  const date = parseDateOnly(value);
+  return `${DAYS[date.getDay()]?.slice(0, 3)} ${date.getDate()} ${MONTHS[date.getMonth()]}`;
 }
 
-/** First name for greetings. */
-export function firstName(fullName: string): string {
-  return fullName.trim().split(/\s+/)[0] ?? fullName;
+/** "18:30" as { clock: "6:30", period: "PM" }. */
+export function clockParts(value: string): { clock: string; period: 'AM' | 'PM' } {
+  const [hour = 0, minute = 0] = value.split(':').map(Number);
+  return {
+    clock: `${hour % 12 === 0 ? 12 : hour % 12}:${pad(minute)}`,
+    period: hour >= 12 ? 'PM' : 'AM',
+  };
+}
+
+export function clock(value: string): string {
+  const parts = clockParts(value);
+  return `${parts.clock} ${parts.period}`;
+}
+
+/** "in 40 min" or "in 3 h" for a ride leaving within the next twelve hours. */
+export function leavesIn(
+  ride: { departureDate: string; departureTime: string },
+  now = new Date(),
+): string | null {
+  const minutes = Math.round(
+    (departsAt(ride.departureDate, ride.departureTime).getTime() - now.getTime()) / 60_000,
+  );
+  if (minutes <= 0 || minutes > 12 * 60) return null;
+  if (minutes < 60) return `in ${minutes} min`;
+  return `in ${Math.floor(minutes / 60)} h${minutes % 60 >= 10 && minutes < 240 ? ` ${minutes % 60} min` : ''}`;
+}
+
+export function timeAgo(iso: string, now = new Date()): string {
+  const minutes = Math.floor(Math.max(0, now.getTime() - new Date(iso).getTime()) / 60_000);
+  if (minutes < 1) return 'now';
+  if (minutes < 60) return `${minutes} min`;
+  if (minutes < 24 * 60) return `${Math.floor(minutes / 60)} h`;
+  return dayLabel(dateOnly(new Date(iso)), now);
+}
+
+/** Clock time of a message, on this phone's clock. */
+export function clockOf(iso: string): string {
+  const date = new Date(iso);
+  return clock(`${pad(date.getHours())}:${pad(date.getMinutes())}`);
+}
+
+export function money(value: number | null | undefined): string {
+  return value ? `₹${value.toLocaleString('en-IN')}` : 'Free';
+}
+
+export function count(value: number, noun: string, plural = `${noun}s`): string {
+  return `${value} ${value === 1 ? noun : plural}`;
+}
+
+export function firstName(name: string): string {
+  return name.trim().split(/\s+/)[0] ?? name;
+}
+
+export function ordinal(value: number): string {
+  const tens = value % 100;
+  if (tens >= 11 && tens <= 13) return `${value}th`;
+  return `${value}${['th', 'st', 'nd', 'rd'][value % 10] ?? 'th'}`;
+}
+
+/** "Computer Science, 3rd year", with whatever the student chose to show. */
+export function studyLine(person: Pick<StudentProfile, 'course' | 'year'>): string {
+  return [person.course, person.year ? `${ordinal(person.year)} year` : null]
+    .filter(Boolean)
+    .join(', ');
+}
+
+/** "Asha", "Asha and Ravi", "Asha, Ravi and Meera". */
+export function listNames(names: string[]): string {
+  if (names.length < 2) return names[0] ?? '';
+  return `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
 }

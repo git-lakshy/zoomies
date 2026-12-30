@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 196 84" width="196" height="84">
+  <path d="M4 14C4 7.4 8 4 14.4 4H176C184 4 188.4 7.4 189.8 14.4L193.6 44V68H4Z" fill="#2F6BE4"/>
+  <path d="M4 50H193.6V67H4Z" fill="#F4F6FA"/><rect x="4" y="47" width="189.6" height="5" fill="#FFC727"/>
+  <g fill="#CDEBFA"><rect x="11" y="16" width="24" height="24" rx="4"/><rect x="39" y="16" width="24" height="24" rx="4"/><rect x="67" y="16" width="24" height="24" rx="4"/><rect x="95" y="16" width="24" height="24" rx="4"/><path d="M165 16H181.6C183.6 16 184.8 17 185.2 19L188 40H165Z"/></g>
+  <rect x="124" y="14" width="34" height="56" rx="4" fill="#1E4BB0"/><rect x="127.4" y="18" width="12.4" height="46" rx="3" fill="#CDEBFA"/><rect x="142.4" y="18" width="12.4" height="46" rx="3" fill="#CDEBFA"/>
+  <g><circle cx="23" cy="31" r="5" fill="#8A5A3C"/><path d="M14.6 40C14.6 36.4 18 35.6 23 35.6S31.4 36.4 31.4 40Z" fill="#E85D8A"/><path d="M18 30.4C17.6 26.6 20 25.4 23.2 25.4S28.6 27 28 29.6C25 29.8 21.4 29 18 30.4Z" fill="#15171C"/><circle cx="79" cy="31" r="5" fill="#C98B5E"/><path d="M70.6 40C70.6 36.4 74 35.6 79 35.6S87.4 36.4 87.4 40Z" fill="#FFC727"/><path d="M74 30.4C73.6 26.6 76 25.4 79.2 25.4S84.6 27 84 29.6C81 29.8 77.4 29 74 30.4Z" fill="#15171C"/><circle cx="107" cy="31" r="5" fill="#A86E48"/><path d="M98.6 40C98.6 36.4 102 35.6 107 35.6S115.4 36.4 115.4 40Z" fill="#14804A"/><path d="M102 30.4C101.6 26.6 104 25.4 107.2 25.4S112.6 27 112 29.6C109 29.8 105.4 29 102 30.4Z" fill="#2A1A14"/></g>
+  <rect x="60" y="6.6" width="52" height="6.4" rx="2" fill="#15171C"/><g fill="#FFB020"><rect x="64" y="8.8" width="10" height="2" rx="1"/><rect x="77" y="8.8" width="16" height="2" rx="1"/><rect x="96" y="8.8" width="11" height="2" rx="1"/></g>
+  <rect x="187" y="55" width="6.6" height="6" rx="2.4" fill="#FFF3C4"/><rect x="4" y="55" width="4" height="8" rx="1.6" fill="#E5483B"/><rect x="2" y="65.6" width="193" height="6" rx="3" fill="#22252D"/>
+  <path d="M24 72C24 62 31.4 56 40.6 56S57 62 57 72Z" fill="#15171C"/><path d="M150 72C150 62 157.4 56 166.6 56S183 62 183 72Z" fill="#15171C" transform="translate(-3 0)"/>
+</svg>

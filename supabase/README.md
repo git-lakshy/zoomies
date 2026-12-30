@@ -1,6 +1,8 @@
 # Supabase
 
-The schema is one migration, `migrations/0001_initial.sql`. It creates the tables, functions, RLS, grants, triggers, and the realtime publication for messages and notifications. `pg_trgm` and `unaccent` live in the `extensions` schema. The migration also inserts the DSCE college row (`dsce.edu.in`) and the campus places list.
+`migrations/0001_initial.sql` creates the tables, functions, RLS, grants, triggers, and the realtime publication for messages and notifications. `pg_trgm` and `unaccent` live in the `extensions` schema. It also inserts the DSCE college row (`dsce.edu.in`) and the campus places list.
+
+`migrations/0002_reactions_and_push.sql` adds chat reactions, the phones to alert, and a trigger that hands each notification to Expo through `pg_net`.
 
 `seed.sql` inserts the same college row for a local reset. `seed.dev.sql` is invented local students and rides. It is not part of `db push`.
 

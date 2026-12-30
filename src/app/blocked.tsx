@@ -1,74 +1,60 @@
-import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Screen } from '@/components/layout/screen';
-import { Button, EmptyState, ErrorState, LoadingState, ScreenHeader, Text } from '@/components/ui';
-import { colors, spacing } from '@/constants/theme';
-import { loadBlocks, unblockUser } from '@/lib/rides';
+import { Avatar, Button, Empty, ErrorNote, Header, RowSkeleton, Text } from '@/components/ui';
+import { colors, radius, space } from '@/constants/theme';
+import { api } from '@/lib/api';
+import { useAction } from '@/lib/use-action';
+import { useLoad } from '@/lib/use-load';
 
 export default function BlockedScreen() {
-  const [rows, setRows] = useState<{ id: string; name: string }[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      setRows(await loadBlocks());
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Could not load blocks');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    const timer = setTimeout(load, 0);
-    return () => clearTimeout(timer);
-  }, [load]);
-
+  const blocks = useLoad('blocks', () => api().loadBlocks());
+  const { run, busy, error } = useAction();
   return (
-    <Screen scroll>
-      <ScreenHeader title="Blocked" />
-      {loading ? <LoadingState label="Loading…" /> : null}
-      {error ? <ErrorState title="Could not load blocks" message={error} onRetry={load} /> : null}
-      {!loading && !error && rows.length === 0 ? (
-        <EmptyState
-          title="No one blocked"
-          message="Block someone from their ride if you do not want to see them."
+    <Screen header={<Header title="Blocked students" />}>
+      {blocks.loading ? <RowSkeleton count={2} /> : null}
+      {blocks.error ? <ErrorNote message={blocks.error} onRetry={blocks.retry} /> : null}
+      {error ? <ErrorNote message={error} /> : null}
+      {blocks.data?.length === 0 ? (
+        <Empty
+          vehicle="scooter"
+          title="Nobody is blocked"
+          message="You can block someone from their profile, their post or a chat."
         />
       ) : null}
-      {rows.map((row) => (
-        <View key={row.id} style={styles.row}>
-          <Text variant="body" style={styles.name}>
-            {row.name}
-          </Text>
-          <Button
-            label="Unblock"
-            size="sm"
-            variant="secondary"
-            onPress={async () => {
-              await unblockUser(row.id);
-              load();
-            }}
-          />
+      {blocks.data && blocks.data.length > 0 ? (
+        <View style={styles.group}>
+          {blocks.data.map((row) => (
+            <View key={row.id} style={styles.row}>
+              <Avatar name={row.name} size={42} />
+              <Text variant="strong" numberOfLines={1} style={styles.name}>
+                {row.name}
+              </Text>
+              <Button
+                label="Unblock"
+                kind="soft"
+                size="sm"
+                busy={busy === row.id}
+                onPress={async () => {
+                  if (await run(row.id, () => api().unblockUser(row.id))) await blocks.reload();
+                }}
+              />
+            </View>
+          ))}
         </View>
-      ))}
+      ) : null}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
+  group: { borderRadius: radius.xl, paddingVertical: space.xs, backgroundColor: colors.card },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing[3],
-    paddingVertical: spacing[3],
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border,
+    gap: space.md,
+    padding: space.md,
+    paddingHorizontal: space.lg,
   },
-  name: {
-    flex: 1,
-  },
+  name: { flex: 1 },
 });

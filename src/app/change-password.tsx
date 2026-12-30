@@ -1,61 +1,22 @@
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
 
+import { PasswordForm } from '@/components/auth/password-form';
 import { Screen } from '@/components/layout/screen';
-import { Button, Input, ScreenHeader, Text } from '@/components/ui';
-import { spacing } from '@/constants/theme';
-import { updatePassword } from '@/lib/auth';
-import { firstError, validatePassword } from '@/lib/validation';
+import { Button, Header, Text, useLeave } from '@/components/ui';
 
 export default function ChangePasswordScreen() {
-  const [password, setPassword] = useState('');
-  const [confirm, setConfirm] = useState('');
-  const [error, setError] = useState<string | null>(null);
+  const leave = useLeave();
   const [done, setDone] = useState(false);
-  const [saving, setSaving] = useState(false);
-
-  const save = async () => {
-    const problem = firstError(validatePassword(password, confirm));
-    if (problem) {
-      setError(problem);
-      return;
-    }
-    setSaving(true);
-    setError(null);
-    try {
-      await updatePassword(password);
-      setDone(true);
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Could not update the password');
-    } finally {
-      setSaving(false);
-    }
-  };
-
   return (
-    <Screen scroll footer={<Button label="Update password" loading={saving} onPress={save} />}>
-      <ScreenHeader title="Password" />
-      <View style={styles.form}>
-        <Input label="New password" value={password} onChangeText={setPassword} secureTextEntry />
-        <Input label="Confirm" value={confirm} onChangeText={setConfirm} secureTextEntry />
-        {done ? (
-          <Text variant="bodySm" color="success">
-            Password updated.
-          </Text>
-        ) : null}
-        {error ? (
-          <Text variant="caption" color="danger">
-            {error}
-          </Text>
-        ) : null}
-      </View>
+    <Screen header={<Header title="Change password" />}>
+      {done ? (
+        <>
+          <Text color="soft">Saved. Use the new one next time you log in.</Text>
+          <Button label="Done" onPress={leave} />
+        </>
+      ) : (
+        <PasswordForm onDone={() => setDone(true)} />
+      )}
     </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  form: {
-    gap: spacing[4],
-    marginTop: spacing[4],
-  },
-});

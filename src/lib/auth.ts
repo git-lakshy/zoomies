@@ -57,6 +57,8 @@ export interface SignUpInput {
   email: string;
   password: string;
   collegeId: string;
+  /** Which version of the terms they agreed to. Kept with the account. */
+  termsVersion: string;
 }
 
 export interface SignUpResult {
@@ -73,7 +75,7 @@ const DEV_FIXTURE_DOMAIN = 'students.zoomies.test';
 /** Client-side hint only; the database remains the authority on allowed domains. */
 export function looksLikeLaunchCollegeEmail(email: string, dev = __DEV__): boolean {
   const domain = emailDomain(email);
-  if (domain === APP.launchCollege.emailDomain) return true;
+  if (domain === APP.college.domain) return true;
   return dev && domain === DEV_FIXTURE_DOMAIN;
 }
 
@@ -110,7 +112,7 @@ export async function resendConfirmationEmail(email: string): Promise<void> {
   const remaining = getResendCooldownSeconds(normalized);
 
   if (remaining > 0) {
-    throw new Error(`Please wait ${remaining} seconds before requesting another email.`);
+    throw new Error(`Wait ${remaining} seconds before asking for another email.`);
   }
 
   const client = requireSupabaseClient();
@@ -159,9 +161,7 @@ export async function resolveCollegeForEmail(email: string): Promise<CollegeOpti
   const domain = emailDomain(email);
 
   if (domain === DEV_FIXTURE_DOMAIN && !__DEV__) {
-    throw new Error(
-      `Use your ${APP.launchCollege.shortName} email (@${APP.launchCollege.emailDomain}) to sign up.`,
-    );
+    throw new Error(`Use your ${APP.college.short} email (@${APP.college.domain}) to sign up.`);
   }
 
   const { data, error } = await client
@@ -179,9 +179,7 @@ export async function resolveCollegeForEmail(email: string): Promise<CollegeOpti
   );
 
   if (!match) {
-    throw new Error(
-      `Use your ${APP.launchCollege.shortName} email (@${APP.launchCollege.emailDomain}) to sign up.`,
-    );
+    throw new Error(`Use your ${APP.college.short} email (@${APP.college.domain}) to sign up.`);
   }
 
   return match;
@@ -197,6 +195,8 @@ export async function signUpStudent(input: SignUpInput): Promise<SignUpResult> {
       data: {
         full_name: input.fullName.trim(),
         college_id: input.collegeId,
+        terms_version: input.termsVersion,
+        terms_accepted_at: new Date().toISOString(),
       },
     },
   });
@@ -229,7 +229,7 @@ export async function signInStudent(email: string, password: string): Promise<Se
   }
 
   if (!data.session) {
-    throw new Error('Login succeeded but no session was returned. Try again.');
+    throw new Error('Log in didn’t finish. Try again.');
   }
 
   return data.session;
@@ -244,6 +244,23 @@ export async function requestPasswordReset(email: string): Promise<void> {
   if (error) {
     throw error;
   }
+}
+
+/**
+ * The reset email opens the app with short-lived tokens in the address. They have to be turned into
+ * a session before a new password can be saved. False when the link is missing, used or expired.
+ */
+export async function openResetLink(url: string | null): Promise<boolean> {
+  if (!url) return false;
+  const [address = '', hash = ''] = url.split('#');
+  const params = new URLSearchParams(hash || address.split('?')[1]);
+  const client = requireSupabaseClient();
+  const code = params.get('code');
+  if (code) return !(await client.auth.exchangeCodeForSession(code)).error;
+  const access_token = params.get('access_token');
+  const refresh_token = params.get('refresh_token');
+  if (!access_token || !refresh_token) return false;
+  return !(await client.auth.setSession({ access_token, refresh_token })).error;
 }
 
 export async function updatePassword(password: string): Promise<void> {
@@ -274,31 +291,39 @@ export function authErrorMessage(error: unknown): string {
     lower.includes('schema cache') ||
     lower.includes('pgrst205')
   ) {
-    return 'The database schema is not installed yet. Apply supabase/migrations/0001_initial.sql, then try again.';
+    return 'Zoomies isn’t ready on the server yet. Try again later.';
+  }
+
+  if (lower.includes('not configured')) {
+    return 'This build isn’t connected to a server, so only the sample rides work.';
+  }
+
+  if (lower.includes('auth session missing')) {
+    return 'That link has expired. Ask for a new one.';
   }
 
   if (lower.includes('invalid login credentials')) {
-    return 'Email or password is incorrect.';
+    return 'That email and password don’t match.';
   }
 
   if (lower.includes('email not confirmed')) {
-    return 'Confirm your college email before logging in. Check your inbox.';
+    return 'Confirm your college email first. The link is in your inbox.';
   }
 
   if (lower.includes('already confirmed')) {
-    return 'That email is already confirmed. Try logging in instead.';
+    return 'That email is already confirmed. You can log in.';
   }
 
   if (lower.includes('user already registered') || lower.includes('already registered')) {
-    return 'An account with this email already exists. Try logging in instead.';
+    return 'You already have an account with this email. Log in instead.';
   }
 
   if (lower.includes('user not found')) {
-    return 'No account found for that email. Create an account first.';
+    return 'There is no account with that email yet.';
   }
 
   if (lower.includes('password should be at least')) {
-    return 'Use at least 8 characters for your password.';
+    return 'Use at least 8 characters.';
   }
 
   if (
@@ -306,7 +331,7 @@ export function authErrorMessage(error: unknown): string {
     lower.includes('too many') ||
     lower.includes('only request this after')
   ) {
-    return 'Too many attempts. Wait a minute and try again.';
+    return 'Too many tries. Wait a minute and try again.';
   }
 
   if (
@@ -314,19 +339,19 @@ export function authErrorMessage(error: unknown): string {
     lower.includes('error sending email') ||
     lower.includes('smtp')
   ) {
-    return 'We could not send the confirmation email. Wait a minute and try again. If it keeps failing, contact support@zoomies.app.';
+    return 'The email didn’t go out. Wait a minute and try again.';
   }
 
   if (lower.includes('database error saving new user')) {
-    return 'We could not create your student profile. Try again; if it keeps failing, contact support@zoomies.app.';
+    return 'Your profile couldn’t be created. Try again in a minute.';
   }
 
   if (lower.includes('signups not allowed') || lower.includes('signup is disabled')) {
-    return 'New sign-ups are temporarily paused. Try again later.';
+    return 'New sign-ups are paused right now. Try again later.';
   }
 
   if (lower.includes('failed to fetch') || lower.includes('network request failed')) {
-    return 'Cannot reach the backend. Check your connection and try again.';
+    return 'No connection. Check your internet and try again.';
   }
 
   return message;

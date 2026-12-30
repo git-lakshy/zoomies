@@ -1,5 +1,5 @@
-import { PostWizard } from '@/components/listing/post-wizard';
+import { PostFlow } from '@/components/post/post-flow';
 
 export default function OfferRideScreen() {
-  return <PostWizard mode="offer" />;
+  return <PostFlow mode="offer" />;
 }

@@ -18,7 +18,13 @@ describe('auth helpers', () => {
   });
 
   it('turns credential failures into a short message', () => {
-    expect(authErrorMessage(new Error('Invalid login credentials'))).toMatch(/incorrect/i);
+    expect(authErrorMessage(new Error('Invalid login credentials'))).toMatch(/match/i);
     expect(authErrorMessage(new Error('Email not confirmed'))).toMatch(/confirm/i);
+    expect(authErrorMessage(new Error('Supabase is not configured. Add X'))).toMatch(
+      /sample rides/i,
+    );
+    expect(authErrorMessage(new Error('Could not find the table public.x'))).toMatch(
+      /not ready|isn’t ready/i,
+    );
   });
 });

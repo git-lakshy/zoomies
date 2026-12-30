@@ -1,72 +1,62 @@
-import { Ionicons } from '@expo/vector-icons';
-import { Pressable, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { colors, radius } from '@/constants/theme';
-import type { IconName } from '@/types/ui';
+import { colors, layout, radius } from '@/constants/theme';
 
-export interface IconButtonProps {
-  name: IconName;
-  onPress?: () => void;
-  accessibilityLabel: string;
-  size?: number;
-  variant?: 'surface' | 'ghost' | 'accent' | 'inverse';
-  disabled?: boolean;
-  style?: StyleProp<ViewStyle>;
-}
-
-const backgrounds = {
-  surface: colors.surface,
-  ghost: colors.transparent,
-  accent: colors.accentSoft,
-  inverse: colors.transparent,
-} as const;
-
-const iconColors = {
-  surface: colors.text,
-  ghost: colors.textSecondary,
-  accent: colors.accent,
-  inverse: colors.textInverse,
-} as const;
+import { Icon, type IconName } from './icon';
+import { Tap } from './tap';
 
 export function IconButton({
   name,
+  label,
   onPress,
-  accessibilityLabel,
-  size = 44,
-  variant = 'surface',
+  fill = 'transparent',
+  color = colors.ink,
+  marked = false,
   disabled = false,
   style,
-}: IconButtonProps) {
+}: {
+  name: IconName;
+  label: string;
+  onPress?: () => void;
+  fill?: string;
+  color?: string;
+  /** Something new is waiting behind this button. */
+  marked?: boolean;
+  disabled?: boolean;
+  style?: StyleProp<ViewStyle>;
+}) {
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel}
+    <Tap
+      accessibilityLabel={label}
       accessibilityState={{ disabled }}
-      onPress={disabled ? undefined : onPress}
       disabled={disabled}
-      hitSlop={6}
-      style={({ pressed }) => [
-        styles.base,
-        {
-          width: size,
-          height: size,
-          borderRadius: radius.full,
-          backgroundColor: backgrounds[variant],
-          borderColor: variant === 'surface' ? colors.border : colors.transparent,
-          opacity: pressed || disabled ? 0.6 : 1,
-        },
-        style,
-      ]}
+      onPress={onPress}
+      depth={0.9}
+      style={[styles.base, { backgroundColor: fill, opacity: disabled ? 0.4 : 1 }, style]}
     >
-      <Ionicons name={name} size={Math.round(size * 0.45)} color={iconColors[variant]} />
-    </Pressable>
+      <Icon name={name} size={23} color={color} />
+      {marked ? <View style={styles.mark} /> : null}
+    </Tap>
   );
 }
 
 const styles = StyleSheet.create({
   base: {
+    width: layout.touch,
+    height: layout.touch,
+    borderRadius: radius.full,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1,
+  },
+  mark: {
+    position: 'absolute',
+    top: 11,
+    right: 12,
+    width: 11,
+    height: 11,
+    borderRadius: 6,
+    borderWidth: 2,
+    borderColor: colors.white,
+    backgroundColor: colors.stop,
   },
 });

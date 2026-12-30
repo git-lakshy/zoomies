@@ -1,94 +1,54 @@
 import { useEffect, useState } from 'react';
-import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { Button, Text } from '@/components/ui';
-import { spacing } from '@/constants/theme';
+import { space } from '@/constants/theme';
 import { authErrorMessage, getResendCooldownSeconds, resendConfirmationEmail } from '@/lib/auth';
 
-export interface ResendConfirmationProps {
-  email: string;
-  style?: StyleProp<ViewStyle>;
-  onSent?: () => void;
-}
-
-/**
- * Resend button with a shared 60-second cooldown. Used on the sign-up
- * confirmation view, the login form (email not confirmed) and the
- * pending-verification screen.
- */
-export function ResendConfirmation({ email, style, onSent }: ResendConfirmationProps) {
-  const [cooldown, setCooldown] = useState(() => getResendCooldownSeconds(email));
-  const [sending, setSending] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+/** Sends the confirmation link again, at most once a minute wherever it is shown. */
+export function ResendConfirmation({ email }: { email: string }) {
+  const [wait, setWait] = useState(() => getResendCooldownSeconds(email));
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
 
   useEffect(() => {
-    if (cooldown <= 0) {
-      return;
-    }
-
-    const timer = setTimeout(() => {
-      setCooldown((value) => Math.max(0, value - 1));
-    }, 1000);
-
+    if (wait <= 0) return;
+    const timer = setTimeout(() => setWait(wait - 1), 1000);
     return () => clearTimeout(timer);
-  }, [cooldown]);
+  }, [wait]);
 
-  const handlePress = async () => {
-    if (sending || cooldown > 0) {
-      return;
-    }
-
-    setSending(true);
-    setMessage(null);
-    setError(null);
-
+  const send = async () => {
+    setBusy(true);
+    setResult(null);
     try {
       await resendConfirmationEmail(email);
-      setCooldown(getResendCooldownSeconds(email));
-      setMessage(`Confirmation email sent to ${email.trim().toLowerCase()}.`);
-      onSent?.();
+      setResult({ ok: true, text: `Sent again to ${email}.` });
     } catch (caught) {
-      setError(authErrorMessage(caught));
-      setCooldown(getResendCooldownSeconds(email));
+      setResult({ ok: false, text: authErrorMessage(caught) });
     } finally {
-      setSending(false);
+      setWait(getResendCooldownSeconds(email));
+      setBusy(false);
     }
   };
 
-  const label = cooldown > 0 ? `Resend in ${cooldown}s` : 'Resend confirmation email';
-
   return (
-    <View style={[styles.container, style]}>
+    <View style={styles.wrap}>
       <Button
-        label={label}
-        variant="secondary"
-        size="sm"
-        loading={sending}
-        disabled={sending || cooldown > 0}
-        onPress={handlePress}
-        fullWidth={false}
+        label={wait > 0 ? `Send it again in ${wait}s` : 'Send the link again'}
+        kind="soft"
+        size="md"
+        onPage
+        busy={busy}
+        disabled={wait > 0}
+        onPress={send}
       />
-      {message ? (
-        <Text variant="caption" color="success" align="center" style={styles.feedback}>
-          {message}
-        </Text>
-      ) : null}
-      {error ? (
-        <Text variant="caption" color="danger" align="center" style={styles.feedback}>
-          {error}
+      {result ? (
+        <Text variant="tiny" color={result.ok ? 'go' : 'stop'} align="center">
+          {result.text}
         </Text>
       ) : null}
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    alignItems: 'center',
-    gap: spacing[2],
-  },
-  feedback: {
-    maxWidth: 320,
-  },
-});
+const styles = StyleSheet.create({ wrap: { gap: space.sm } });

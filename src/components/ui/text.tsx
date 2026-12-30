@@ -1,46 +1,39 @@
-import { Text as RNText, type TextProps as RNTextProps, type TextStyle } from 'react-native';
+import {
+  Text as NativeText,
+  type TextProps as NativeTextProps,
+  type TextStyle,
+} from 'react-native';
 
-import { colors, fonts, typography } from '@/constants/theme';
+import { colors, type } from '@/constants/theme';
 
-export type TextVariant = keyof typeof typography;
-
-export type TextColor =
-  'primary' | 'secondary' | 'muted' | 'accent' | 'danger' | 'success' | 'inverse';
-
-const colorMap: Record<TextColor, string> = {
-  primary: colors.text,
-  secondary: colors.textSecondary,
-  muted: colors.textMuted,
-  accent: colors.accent,
-  danger: colors.danger,
-  success: colors.success,
-  inverse: colors.textInverse,
+const tones = {
+  ink: colors.ink,
+  soft: colors.inkSoft,
+  muted: colors.inkMuted,
+  white: colors.white,
+  go: colors.go,
+  stop: colors.stop,
+  sign: colors.sign,
+  taxi: colors.taxiInk,
 };
 
-export interface TextProps extends RNTextProps {
-  variant?: TextVariant;
-  color?: TextColor;
+export type TextTone = keyof typeof tones;
+
+export interface TextProps extends NativeTextProps {
+  variant?: keyof typeof type;
+  color?: TextTone;
   align?: TextStyle['textAlign'];
-  /** Override only the font family (keeps the variant's size/line height). */
-  weight?: keyof typeof fonts;
 }
 
-export function Text({
-  variant = 'body',
-  color = 'primary',
-  align,
-  weight,
-  style,
-  ...rest
-}: TextProps) {
+export function Text({ variant = 'body', color = 'ink', align, style, ...rest }: TextProps) {
   return (
-    <RNText
+    <NativeText
+      maxFontSizeMultiplier={1.5}
       {...rest}
       style={[
-        typography[variant],
-        { color: colorMap[color] },
+        type[variant],
+        { color: tones[color], includeFontPadding: false },
         align ? { textAlign: align } : null,
-        weight ? { fontFamily: fonts[weight] } : null,
         style,
       ]}
     />

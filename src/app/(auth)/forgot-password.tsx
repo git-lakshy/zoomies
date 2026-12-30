@@ -1,68 +1,53 @@
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
 
-import { Screen } from '@/components/layout/screen';
-import { Button, Input, ScreenHeader, Text } from '@/components/ui';
-import { APP } from '@/constants/config';
-import { spacing } from '@/constants/theme';
-import { isValidEmail, requestPasswordReset } from '@/lib/auth';
+import { AuthPage } from '@/components/auth/auth-page';
+import { CollegeEmailField, emailProblem, fullEmail } from '@/components/auth/college-email';
+import { Button, ErrorNote, Text } from '@/components/ui';
+import { authErrorMessage, requestPasswordReset } from '@/lib/auth';
 
 export default function ForgotPasswordScreen() {
   const [email, setEmail] = useState('');
-  const [error, setError] = useState<string | null>(null);
+  const [tried, setTried] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
-  const [sending, setSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const send = async () => {
-    if (!isValidEmail(email)) {
-      setError('Enter your college email');
-      return;
-    }
-    setSending(true);
+    setTried(true);
+    if (emailProblem(email)) return;
+    setBusy(true);
     setError(null);
     try {
-      await requestPasswordReset(email);
+      await requestPasswordReset(fullEmail(email));
       setSent(true);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Could not send the reset email');
+      setError(authErrorMessage(caught));
     } finally {
-      setSending(false);
+      setBusy(false);
     }
   };
 
   return (
-    <Screen scroll footer={<Button label="Send reset link" loading={sending} onPress={send} />}>
-      <ScreenHeader title="Reset password" />
-      <View style={styles.form}>
-        <Text variant="bodySm" color="secondary">
-          We email a link to @{APP.launchCollege.emailDomain}. Open it on this device.
+    <AuthPage
+      vehicle="scooter"
+      title="Forgot your password?"
+      lead="We send a link to your college email. Open it on this phone."
+    >
+      {error ? <ErrorNote message={error} /> : null}
+      <CollegeEmailField
+        value={email}
+        onChange={(value) => {
+          setEmail(value);
+          setSent(false);
+        }}
+        error={tried ? emailProblem(email) : undefined}
+      />
+      <Button label={sent ? 'Send it again' : 'Send the link'} busy={busy} onPress={send} />
+      {sent ? (
+        <Text variant="small" color="go">
+          If {fullEmail(email)} has an account, the link is on its way.
         </Text>
-        <Input
-          label="College email"
-          value={email}
-          onChangeText={setEmail}
-          autoCapitalize="none"
-          keyboardType="email-address"
-          placeholder={`you@${APP.launchCollege.emailDomain}`}
-        />
-        {sent ? (
-          <Text variant="bodySm" color="success">
-            If that account exists, the link is on its way.
-          </Text>
-        ) : null}
-        {error ? (
-          <Text variant="caption" color="danger">
-            {error}
-          </Text>
-        ) : null}
-      </View>
-    </Screen>
+      ) : null}
+    </AuthPage>
   );
 }
-
-const styles = StyleSheet.create({
-  form: {
-    gap: spacing[4],
-    marginTop: spacing[4],
-  },
-});

@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 132 62" width="132" height="62">
+  <!-- roof sign -->
+  <rect x="56" y="0.6" width="20" height="7" rx="2.4" fill="#15171C"/><rect x="59" y="2.6" width="14" height="3" rx="1.5" fill="#FFF3C4"/>
+  <!-- body -->
+  <path d="M7 48C4.4 48 3 46.6 3 44L3.6 33.6C3.9 29.6 6 27.4 10 26.8L28.5 24.4L39.6 11C42 8 45 6.6 49 6.6H80C84 6.6 87 7.8 89.8 10.4L104.4 24L118.6 26.8C125 28.2 128.4 32 129 38L129.4 44C129.6 46.6 128 48 125.4 48Z" fill="#FFC727"/>
+  <path d="M3.2 41H129.2L129.4 44C129.6 46.6 128 48 125.4 48H7C4.4 48 3 46.6 3 44Z" fill="#E9A900"/>
+  <!-- glass -->
+  <path d="M46.4 11.8H63.6V24.6H35.4L43 14C43.8 12.6 44.8 11.8 46.4 11.8Z" fill="#CDEBFA"/>
+  <path d="M68 11.8H79.4C82 11.8 84 12.6 85.8 14.2L97 24.6H68Z" fill="#CDEBFA"/>
+  <!-- driver, front seat (right hand drive) -->
+  <path d="M74 24.6V21.6C74 19 76 17.6 78.6 17.6S83.2 19 83.2 21.6V24.6Z" fill="#2F6BE4"/><circle cx="78.8" cy="15.8" r="3.9" fill="#8A5A3C"/><path d="M74.8 15.4C74.6 12.6 76.4 11.6 78.9 11.6C81.6 11.6 83 13 82.8 14.8C80.4 15 77.6 14.2 74.8 15.4Z" fill="#15171C"/>
+  <!-- checker stripe -->
+  <g fill="#15171C"><rect x="20" y="31" width="5" height="3"/><rect x="30" y="31" width="5" height="3"/><rect x="40" y="31" width="5" height="3"/><rect x="50" y="31" width="5" height="3"/><rect x="60" y="31" width="5" height="3"/><rect x="70" y="31" width="5" height="3"/><rect x="80" y="31" width="5" height="3"/><rect x="90" y="31" width="5" height="3"/><rect x="100" y="31" width="5" height="3"/>
+  <rect x="25" y="34" width="5" height="3"/><rect x="35" y="34" width="5" height="3"/><rect x="45" y="34" width="5" height="3"/><rect x="55" y="34" width="5" height="3"/><rect x="65" y="34" width="5" height="3"/><rect x="75" y="34" width="5" height="3"/><rect x="85" y="34" width="5" height="3"/><rect x="95" y="34" width="5" height="3"/></g>
+  <!-- door lines, handles, mirror -->
+  <path d="M65.8 26V44" stroke="#D89C00" stroke-width="1.2" stroke-linecap="round"/><rect x="54" y="27.4" width="7" height="1.8" rx=".9" fill="#15171C"/><rect x="85" y="27.4" width="7" height="1.8" rx=".9" fill="#15171C"/><rect x="96.4" y="21.4" width="5" height="4.2" rx="1.8" fill="#15171C"/>
+  <!-- lamps, bumpers -->
+  <path d="M120.6 29.6C124.6 30.8 126.8 33 127.6 36.2H122.4C120.8 36.2 119.8 35.2 119.8 33.6V31Z" fill="#FFF3C4"/><path d="M4 31.6H8C9 31.6 9.6 32.2 9.6 33.2V36.4C9.6 37.4 9 38 8 38H3.4Z" fill="#E5483B"/>
+  <rect x="121" y="42.6" width="9.6" height="4" rx="2" fill="#15171C"/><rect x="1.6" y="42.6" width="9.6" height="4" rx="2" fill="#15171C"/>
+  <!-- arches -->
+  <path d="M16.4 48C16.4 40.6 22 35.8 29.2 35.8S42 40.6 42 48Z" fill="#15171C"/><path d="M89.6 48C89.6 40.6 95.2 35.8 102.4 35.8S115.2 40.6 115.2 48Z" fill="#15171C"/>
+</svg>

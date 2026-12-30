@@ -1,147 +1,85 @@
-# zoomies
+# Zoomies
 
-**Your journey, your people.**
-
-College-first carpooling and student travel coordination. Students post an **OFFER** (transport is available) or a **LOOKING** listing (intent without confirmed transport), then discover and coordinate with students travelling the same way.
-
-Zoomies coordinates journeys. It is not a taxi operator and does not process payments.
-
----
-
-## Stack
-
-| Layer         | Technology                                            |
-| ------------- | ----------------------------------------------------- |
-| Mobile        | React Native 0.88 · Expo SDK 58 · TypeScript (strict) |
-| Navigation    | Expo Router (typed routes)                            |
-| Backend       | Supabase (Postgres, Auth, RLS, Realtime)              |
-| Email         | Resend SMTP via Supabase Auth (confirmation links)    |
-| Notifications | In-app first; Expo push in a dev build (Phase 5)      |
-| Maps          | Google Maps Platform — P1                             |
-
-## Commands
-
-```bash
-npm install          # install dependencies
-npm start            # start the Expo dev server
-npm run android      # start and open on the Android emulator
-npm run typecheck    # tsc --noEmit
-npm run lint         # eslint
-npm run format       # prettier --write
-```
-
-Primary test target: Android Studio AVD **Medium_Phone_API_37.0**, via Expo Go.
-iOS builds require macOS/Xcode or a cloud build — the shared code stays platform-neutral.
-
-## Structure
-
-```
-src/
-  app/                 Expo Router routes only
-    index.tsx          session + verification gate
-    (auth)/            welcome, sign-up, login, pending-verification
-    (tabs)/            home, explore, my-rides, inbox, profile
-    (dev)/ui-kit.tsx   design-system preview (dev only)
-  components/
-    ui/                reusable primitives (button, input, badge, card…)
-    auth/              auth provider, forms, resend, pending screen
-    layout/            screen shell (safe area, scroll, keyboard)
-    home/ find-ride/ listing/   feature groups
-    dev/               development-only helpers
-  constants/           theme tokens, listing metadata, app config
-  data/                development-only mock data
-  lib/                 auth, search, formatting, Supabase client
-  types/               domain + UI types
-```
-
-Path alias: `@/*` → `src/*`.
-
-## Design tokens
-
-Blue and white, with yellow for the strongest action. Tokens live in `src/constants/theme.ts`. The direction is in `docs/design.md`.
+Shared rides for students of one college. Post the seats you have, or say you need one, and sort out the rest in the ride chat. Zoomies does not run rides or handle money.
 
 ![Zoomies](docs/showcase.png)
 
-| Token      | Value     |
-| ---------- | --------- |
-| background | `#F5F7FB` |
-| surface    | `#FFFFFF` |
-| border     | `#E3E7EF` |
-| accent     | `#2251E8` |
-| yellow     | `#FFC629` |
-| text       | `#13161F` |
-| danger     | `#C42B2B` |
+## Run it
 
-Type: Plus Jakarta Sans, SIL Open Font License 1.1. Times and prices use the same face with tabular figures.
+```bash
+npm install
+npx expo start
+```
 
-## Phase status
+Press `a` for Android, or scan the code with Expo Go. Without any setup the app opens with sample rides, so every screen can be tried signed out. To use real accounts, copy `.env.example` to `.env.local` and fill in the Supabase URL and anon key.
 
-- [x] **Phase 0** — product, architecture and screen plan approved
-- [x] **Phase 1** — foundation, theme, UI kit, welcome screen, Android verification
-- [x] **Phase 2** — screens. Signed-out preview uses `src/data/mock.ts`. Signed-in screens read the database.
-- [x] **Phase 3** — Supabase schema, RLS, auth
-- [x] **Phase 4** — search, requests, seat allocation
-- [x] **Phase 5** — messaging and in-app notifications. Expo push is not in this build.
-- [x] **Phase 6** — report, block, RLS and seat-race tests
-- [ ] Phase 7 — release preparation
-- [ ] Phase 8 — iOS readiness
+| Command             | What it does                                               |
+| ------------------- | ---------------------------------------------------------- |
+| `npm run typecheck` | TypeScript                                                 |
+| `npm run lint`      | ESLint                                                     |
+| `npm test`          | Unit tests                                                 |
+| `npm run test:db`   | Security rules and seat counting, against a local database |
 
-## Auth notes
+## What is in it
 
-- Sign-up is limited to `@dsce.edu.in` addresses (client + database trigger).
-- Email confirmation is required and handled by Resend. In Expo Go the link opens a
-  web page; return to the app and log in manually. Deep linking arrives with a dev
-  build.
-- Only a profile with `verification_status = 'VERIFIED'` can reach the dashboard;
-  unverified sessions are held on the pending screen.
+- **Home**: your next ride, requests waiting for you, and what leaves soon.
+- **Board**: everyone's posts, by time, popularity or newest.
+- **Search**: one question, then narrow by day, time, seats and price on the results.
+- **Posting**: where, when, how many seats, then a look at the finished post.
+- **Seat requests**: pick seats on the car, add a note, and the host says yes or no.
+- **Chats**: one per ride, with reactions, quick replies, typing, and the pickup and price pinned on top.
+- **Profiles**: rides hosted, seats shared, usual destination. Report and block are on every profile, ride and chat.
+- **Alerts**: requests, answers, messages, and a reminder 30 minutes before you leave.
+
+## Where things are
+
+```
+src/
+  app/                 screens, one file per route
+  components/
+    ui/                buttons, fields, sheets, avatars
+    scene/             the street, the vehicles, the loaders
+    ride/              cards, seats, time picker, profiles
+    chat/  post/  home/  auth/  alerts/  legal/
+  lib/
+    api.ts             picks the real backend or the signed-out preview
+    live.ts            Supabase
+    preview.ts         the sample campus, in memory
+    pages.ts           what each screen loads
+    notify.ts          system notifications and reminders
+  constants/           theme, places, terms
+supabase/              database, security rules, seed students
+assets/art/            artwork, with the SVG sources
+```
+
+The look is explained in [docs/design.md](docs/design.md).
 
 ## Supabase
-
-Create an empty project, then from this repo:
 
 ```bash
 supabase link --project-ref <project-ref>
 supabase db push
 ```
 
-`db push` applies `supabase/migrations/0001_initial.sql`. That file builds the schema and inserts the DSCE college (`dsce.edu.in`) and the places list.
+This applies both migrations. `0002` adds chat reactions and push alerts. Until it has run, the app hides reactions and everything else works.
 
-In the project Authentication settings:
+In the project's Authentication settings, turn on email confirmation, set the site URL, add `zoomies://**` to the redirect URLs, and set up SMTP. More detail, and the local setup with seed students, is in [supabase/README.md](supabase/README.md).
 
-- Turn email confirmation on.
-- Set the site URL.
-- Add the redirect URL `zoomies://**`.
-- Configure SMTP so confirmation mail can send.
+## Notifications
 
-Copy the project URL and the anon key into `.env.local`:
+|                                              | Expo Go | Installed build              |
+| -------------------------------------------- | ------- | ---------------------------- |
+| Alerts while the app is open, ride reminders | Yes     | Yes                          |
+| Alerts when the app is closed                | No      | Yes, once Firebase is set up |
 
-```dotenv
-EXPO_PUBLIC_SUPABASE_URL=https://<project-ref>.supabase.co
-EXPO_PUBLIC_SUPABASE_ANON_KEY=<anon-key>
-```
+For alerts on Android when the app is closed: create a Firebase project, add its `google-services.json` to `app.json` under `android.googleServicesFile`, and upload the service account key with `eas credentials`. Then run migration `0002`.
 
-## Local development
-
-Requires Docker and the Supabase CLI.
+## Build an APK
 
 ```bash
-supabase start
-npm run seed:dev
-npm run test:db
+eas build --profile preview --platform android
 ```
 
-`supabase start` prints a local anon key. Put it in `.env.local` with the local API URL (`http://127.0.0.1:54321`). `db reset` runs the migration and `seed.sql`.
+The build reads `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY` from the EAS `preview` environment. Never put the service-role key in an `EXPO_PUBLIC_` variable.
 
-`npm run seed:dev` loads invented students, listings, requests, chats and notifications into the local database. It refuses any URL that is not localhost. Every local account uses the password `campus-ride` on `@students.zoomies.test`. Examples:
-
-- `aanya.rao.dev@students.zoomies.test`
-- `kabir.menon.dev@students.zoomies.test`
-
-A development build can show a Dev login button when both `__DEV__` is true and `EXPO_PUBLIC_DEV_LOGIN=1`. Set `EXPO_PUBLIC_DEV_LOGIN_EMAIL` and `EXPO_PUBLIC_DEV_LOGIN_PASSWORD` in `.env.local`. The fixture domain is accepted by the client only while `__DEV__` is true.
-
-`eas.json` has a `preview` profile: an Android APK with internal distribution. It uses the EAS `preview` environment, which must define `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY`. Do not set `EXPO_PUBLIC_DEV_LOGIN` there.
-
-## Notes
-
-- Secrets go in `.env.local` (gitignored); see `.env.example`.
-- Launch college: Dayananda Sagar College of Engineering (`@dsce.edu.in`). College rules live in the database so more colleges can be added without code changes.
+Accounts are limited to `@dsce.edu.in`. The rule lives in the database, so another college can be added without changing the app.

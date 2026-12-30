@@ -1,93 +1,152 @@
-import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { useAuth } from '@/components/auth/auth-provider';
 import { Screen } from '@/components/layout/screen';
-import { Button, Input, LoadingState, ScreenHeader, Text } from '@/components/ui';
-import { spacing } from '@/constants/theme';
-import { updateProfile } from '@/lib/rides';
-import { firstError, validateProfileEdit } from '@/lib/validation';
+import { Loader } from '@/components/scene/loader';
+import {
+  Avatar,
+  Button,
+  Chip,
+  ChipRow,
+  ChipWrap,
+  ErrorNote,
+  Field,
+  Header,
+  Text,
+  useLeave,
+} from '@/components/ui';
+import { space } from '@/constants/theme';
+import { api } from '@/lib/api';
+import { ordinal } from '@/lib/format';
+import { useAction } from '@/lib/use-action';
+import { validateProfileEdit } from '@/lib/validation';
 import type { StudentProfile } from '@/types/domain';
+
+const COURSES = [
+  'Computer Science',
+  'Information Science',
+  'AI and ML',
+  'Electronics',
+  'Electrical',
+  'Mechanical',
+  'Civil',
+  'Biotechnology',
+];
+const YEARS = [1, 2, 3, 4, 5];
+const BIO = 500;
 
 export default function EditProfileScreen() {
   const { profile } = useAuth();
   if (!profile) {
     return (
-      <Screen>
-        <ScreenHeader title="Edit profile" />
-        <LoadingState label="Loading your profile…" />
+      <Screen header={<Header title="Edit profile" />}>
+        <Loader vehicle="scooter" label="Getting your profile" />
       </Screen>
     );
   }
-  return <EditForm profile={profile} />;
+  return <Form profile={profile} />;
 }
 
-function EditForm({ profile }: { profile: StudentProfile }) {
-  const router = useRouter();
+function Form({ profile }: { profile: StudentProfile }) {
+  const leave = useLeave();
   const { refreshProfile } = useAuth();
-  const [fullName, setFullName] = useState(profile.fullName);
+  const { run, busy, error } = useAction();
+  const [name, setName] = useState(profile.fullName);
   const [course, setCourse] = useState(profile.course ?? '');
-  const [year, setYear] = useState(profile.year ? String(profile.year) : '');
+  const [year, setYear] = useState(profile.year ?? null);
   const [bio, setBio] = useState(profile.bio ?? '');
-  const [error, setError] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
+  const [tried, setTried] = useState(false);
+  const problems = validateProfileEdit({
+    fullName: name,
+    course,
+    year: year ? String(year) : '',
+    bio,
+  });
 
   const save = async () => {
-    const problem = firstError(validateProfileEdit({ fullName, course, year, bio }));
-    if (problem) {
-      setError(problem);
-      return;
-    }
-    setSaving(true);
-    setError(null);
-    try {
-      await updateProfile({
-        fullName,
-        course,
-        year: year.trim() ? Number(year) : null,
-        bio,
-        avatarUrl: profile?.avatarUrl ?? '',
-        showCourse: profile?.showCourse ?? true,
-        showYear: profile?.showYear ?? true,
+    setTried(true);
+    if (Object.values(problems).some(Boolean)) return;
+    const ok = await run('save', async () => {
+      await api().updateProfile(profile.id, {
+        fullName: name.trim(),
+        course: course.trim(),
+        year,
+        bio: bio.trim(),
+        showCourse: profile.showCourse ?? true,
+        showYear: profile.showYear ?? true,
       });
       await refreshProfile();
-      router.back();
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Could not save');
-    } finally {
-      setSaving(false);
-    }
+    });
+    if (ok) leave();
   };
 
   return (
-    <Screen scroll footer={<Button label="Save" loading={saving} onPress={save} />}>
-      <ScreenHeader title="Edit profile" />
-      <View style={styles.form}>
-        <Input label="Name" value={fullName} onChangeText={setFullName} />
-        <Input label="Course" value={course} onChangeText={setCourse} />
-        <Input label="Year" value={year} onChangeText={setYear} keyboardType="number-pad" />
-        <Input
-          label="Bio"
-          value={bio}
-          onChangeText={setBio}
-          multiline
-          placeholder="Airport runs. One bag."
-        />
-        {error ? (
-          <Text variant="caption" color="danger">
-            {error}
-          </Text>
-        ) : null}
+    <Screen
+      header={<Header title="Edit profile" icon="close" />}
+      footer={<Button label="Save" busy={busy === 'save'} onPress={save} />}
+    >
+      <View style={styles.face}>
+        <Avatar name={name} uri={profile.avatarUrl} size={84} />
       </View>
+      {error ? <ErrorNote message={error} /> : null}
+      <Field
+        label="Name"
+        value={name}
+        onChangeText={setName}
+        autoCapitalize="words"
+        maxLength={120}
+        error={tried ? problems.fullName : undefined}
+      />
+      <View style={styles.block}>
+        <Field
+          label="Course"
+          value={course}
+          onChangeText={setCourse}
+          placeholder="What are you studying?"
+          maxLength={120}
+          error={tried ? problems.course : undefined}
+        />
+        <ChipRow>
+          {COURSES.map((one) => (
+            <Chip
+              key={one}
+              label={one}
+              selected={course === one}
+              onPress={() => setCourse(course === one ? '' : one)}
+            />
+          ))}
+        </ChipRow>
+      </View>
+      <View style={styles.block}>
+        <Text variant="label">Year</Text>
+        <ChipWrap>
+          {YEARS.map((one) => (
+            <Chip
+              key={one}
+              label={ordinal(one)}
+              selected={year === one}
+              onPress={() => setYear(year === one ? null : one)}
+            />
+          ))}
+        </ChipWrap>
+      </View>
+      <Field
+        label="About you"
+        value={bio}
+        onChangeText={setBio}
+        multiline
+        maxLength={BIO}
+        placeholder="Where you usually go, how you travel, what is on the stereo"
+        hint={
+          bio.length > BIO - 100
+            ? `${BIO - bio.length} characters left`
+            : 'People read this before they share a car with you.'
+        }
+        error={tried ? problems.bio : undefined}
+      />
     </Screen>
   );
 }
 
-const styles = StyleSheet.create({
-  form: {
-    gap: spacing[4],
-    marginTop: spacing[4],
-    paddingBottom: spacing[6],
-  },
-});
+const styles = StyleSheet.create({ face: { alignItems: 'center' }, block: { gap: space.md } });
