@@ -41,7 +41,12 @@ export function Screen({
   const insets = useSafeAreaInsets();
   return (
     <SafeAreaView edges={edges} style={[styles.fill, { backgroundColor: color }]}>
-      <KeyboardAvoidingView behavior="padding" style={styles.fill}>
+      <KeyboardAvoidingView
+        behavior="padding"
+        // The keyboard covers the navigation bar, and the footer already leaves room for that.
+        keyboardVerticalOffset={-insets.bottom}
+        style={styles.fill}
+      >
         <View style={styles.column}>
           {header}
           {scroll ? (
@@ -72,7 +77,7 @@ export function Screen({
             <View style={styles.fill}>{children}</View>
           )}
           {footer ? (
-            <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, space.md) }]}>
+            <View style={[styles.footer, { paddingBottom: insets.bottom + space.md }]}>
               {footer}
             </View>
           ) : null}

@@ -75,12 +75,17 @@ export function Sheet({
       <Animated.View style={[StyleSheet.absoluteFill, styles.shade, shade]}>
         <Pressable accessibilityLabel="Close" style={StyleSheet.absoluteFill} onPress={onClose} />
       </Animated.View>
-      <KeyboardAvoidingView behavior="padding" pointerEvents="box-none" style={styles.dock}>
+      <KeyboardAvoidingView
+        behavior="padding"
+        keyboardVerticalOffset={-insets.bottom}
+        pointerEvents="box-none"
+        style={styles.dock}
+      >
         <Animated.View
           accessibilityViewIsModal
           style={[
             styles.sheet,
-            { maxHeight: height * 0.88, paddingBottom: Math.max(insets.bottom, space.lg) },
+            { maxHeight: height * 0.88, paddingBottom: insets.bottom + space.lg },
             rise,
           ]}
         >

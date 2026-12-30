@@ -9,6 +9,9 @@ import { art } from './art';
 /** Artwork size, and where the two o's sit in it. Measured when the art is exported. */
 const ART = { width: 296, height: 88, wheel: 43, top: 29, lefts: [41, 86] };
 
+/** Turns the notch in the tyre upwards. Facing right, the o's read as c's. */
+const REST = -90;
+
 /** "zoomies" with wheels for o's. Give it the scene's distance and they roll with the cab. */
 export function Wordmark({
   height = 30,
@@ -22,7 +25,7 @@ export function Wordmark({
   const scale = height / ART.height;
   const size = ART.wheel * scale;
   const roll = useAnimatedStyle(() => ({
-    transform: [{ rotate: `${distance ? (distance.get() * 3) % 360 : 0}deg` }],
+    transform: [{ rotate: `${REST + (distance ? (distance.get() * 3) % 360 : 0)}deg` }],
   }));
   return (
     <View

@@ -38,6 +38,8 @@ const beats = [
     body: 'Fix the pickup in the ride chat and pay each other directly. Zoomies never touches the money.',
   },
 ];
+/** Read on the UI thread, where a callback such as `map` takes would crash the app. */
+const hours = beats.map((one) => one.hour);
 
 /**
  * The opening story. Swiping drives the cab: the road, the hour and the passengers all follow the
@@ -64,14 +66,7 @@ export function Story() {
     },
   );
   const distance = useDerivedValue(() => x.get() * 1.7);
-  const hour = useDerivedValue(() =>
-    interpolate(
-      x.get() / width,
-      [0, 1, 2],
-      beats.map((one) => one.hour),
-      'clamp',
-    ),
-  );
+  const hour = useDerivedValue(() => interpolate(x.get() / width, [0, 1, 2], hours, 'clamp'));
 
   return (
     <View style={styles.screen}>
@@ -107,7 +102,7 @@ export function Story() {
           </View>
         ))}
       </Animated.ScrollView>
-      <View style={[styles.actions, { paddingBottom: Math.max(insets.bottom, space.lg) }]}>
+      <View style={[styles.actions, { paddingBottom: insets.bottom + space.lg }]}>
         <View
           accessible
           accessibilityLabel={`Page ${beat + 1} of ${beats.length}`}

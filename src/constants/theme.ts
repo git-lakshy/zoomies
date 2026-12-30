@@ -45,8 +45,8 @@ export const radius = { sm: 10, md: 14, lg: 18, xl: 24, full: 999 } as const;
 const figures: TextStyle = { fontVariant: ['tabular-nums'] };
 
 export const type = {
-  hero: { fontFamily: fonts.heavy, fontSize: 42, lineHeight: 43, letterSpacing: -1 },
-  title: { fontFamily: fonts.heavy, fontSize: 31, lineHeight: 35, letterSpacing: -0.6 },
+  hero: { fontFamily: fonts.heavy, fontSize: 42, lineHeight: 48, letterSpacing: -1 },
+  title: { fontFamily: fonts.heavy, fontSize: 31, lineHeight: 37, letterSpacing: -0.6 },
   heading: { fontFamily: fonts.bold, fontSize: 21, lineHeight: 26, letterSpacing: -0.2 },
   place: { fontFamily: fonts.bold, fontSize: 21, lineHeight: 24, letterSpacing: -0.2 },
   time: { fontFamily: fonts.bold, fontSize: 28, lineHeight: 30, letterSpacing: -0.6, ...figures },
