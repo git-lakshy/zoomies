@@ -1,203 +1,96 @@
-import type { ReactNode } from 'react';
-import {
-  ActivityIndicator,
-  Pressable,
-  StyleSheet,
-  View,
-  type StyleProp,
-  type ViewStyle,
-} from 'react-native';
-import Animated, {
-  useAnimatedStyle,
-  useReducedMotion,
-  useSharedValue,
-} from 'react-native-reanimated';
+import { ActivityIndicator, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 
-import { moveTo } from '@/components/motion/spring';
-import { colors, layout, opacity, radius, spacing, typography } from '@/constants/theme';
-import { tap } from '@/lib/haptics';
+import { colors, radius, space } from '@/constants/theme';
 
+import { Icon, type IconName } from './icon';
+import { Tap } from './tap';
 import { Text } from './text';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'ink' | 'highlight';
-export type ButtonSize = 'compact' | 'sm' | 'md' | 'lg';
+/**
+ * `main` is the one strongest action on a screen. `soft` is everything beside it.
+ * `ink` is for actions that sit on yellow or on the sky.
+ */
+export type ButtonKind = 'main' | 'soft' | 'ink' | 'plain' | 'danger';
+
+const looks: Record<ButtonKind, { fill: string; text: string }> = {
+  main: { fill: colors.taxi, text: colors.ink },
+  soft: { fill: colors.well, text: colors.ink },
+  ink: { fill: colors.ink, text: colors.white },
+  plain: { fill: 'transparent', text: colors.ink },
+  danger: { fill: colors.stopSoft, text: colors.stop },
+};
 
 export interface ButtonProps {
   label: string;
   onPress?: () => void;
-  variant?: ButtonVariant;
-  size?: ButtonSize;
-  loading?: boolean;
+  kind?: ButtonKind;
+  size?: 'lg' | 'md' | 'sm';
+  icon?: IconName;
+  busy?: boolean;
   disabled?: boolean;
-  icon?: ReactNode;
-  iconPosition?: 'left' | 'right';
-  fullWidth?: boolean;
-  style?: StyleProp<ViewStyle>;
+  /** Stretch to share a row with its neighbours. */
+  grow?: boolean;
+  /** On a grey page a soft button needs a white face. */
+  onPage?: boolean;
   accessibilityLabel?: string;
-  testID?: string;
-  hitSlop?: number;
-  selected?: boolean;
+  style?: StyleProp<ViewStyle>;
 }
 
-const heights: Record<ButtonSize, number> = {
-  compact: spacing[8] + spacing[1],
-  sm: layout.minTouchTarget,
-  md: spacing[12],
-  lg: spacing[12] + spacing[2],
-};
-const horizontalPadding: Record<ButtonSize, number> = {
-  compact: spacing[3],
-  sm: spacing[4],
-  md: spacing[5],
-  lg: spacing[6],
-};
-
-const variantStyles: Record<
-  ButtonVariant,
-  { background: string; pressed: string; border: string; text: string }
-> = {
-  primary: {
-    background: colors.accent,
-    pressed: colors.accentPressed,
-    border: colors.accent,
-    text: colors.textInverse,
-  },
-  secondary: {
-    background: colors.transparent,
-    pressed: colors.accentSoft,
-    border: colors.accent,
-    text: colors.accent,
-  },
-  highlight: {
-    background: colors.yellow,
-    pressed: colors.yellowPressed,
-    border: colors.yellow,
-    text: colors.text,
-  },
-  ghost: {
-    background: colors.transparent,
-    pressed: colors.surface,
-    border: colors.transparent,
-    text: colors.accent,
-  },
-  danger: {
-    background: colors.transparent,
-    pressed: colors.dangerSoft,
-    border: colors.danger,
-    text: colors.danger,
-  },
-  ink: {
-    background: colors.text,
-    pressed: colors.textSecondary,
-    border: colors.text,
-    text: colors.textInverse,
-  },
-};
+const heights = { lg: 56, md: 48, sm: 40 };
 
 export function Button({
   label,
   onPress,
-  variant = 'primary',
-  size = 'md',
-  loading = false,
-  disabled = false,
+  kind = 'main',
+  size = 'lg',
   icon,
-  iconPosition = 'left',
-  fullWidth = true,
-  style,
+  busy = false,
+  disabled = false,
+  grow = false,
+  onPage = false,
   accessibilityLabel,
-  testID,
-  hitSlop,
-  selected = false,
+  style,
 }: ButtonProps) {
-  const palette = variantStyles[variant];
-  const tinted = selected && (variant === 'secondary' || variant === 'ghost');
-  const yellowTint = selected && variant === 'highlight';
-  const labelColor = yellowTint ? colors.yellowInk : tinted ? colors.accent : palette.text;
-  const isInactive = disabled || loading;
-  const labelStyle = size === 'md' || size === 'lg' ? typography.bodyStrong : typography.label;
-  const reduced = useReducedMotion();
-  const scale = useSharedValue(1);
-  const animated = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
-
+  const look = looks[kind];
+  const off = disabled || busy;
   return (
-    <Animated.View style={[animated, fullWidth ? styles.stretch : styles.hug, style]}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={accessibilityLabel ?? label}
-        accessibilityState={{ disabled: isInactive, busy: loading, selected }}
-        testID={testID}
-        onPressIn={() => {
-          if (!reduced && !isInactive) moveTo(scale, 0.97);
-        }}
-        onPressOut={() => {
-          moveTo(scale, 1);
-        }}
-        onPress={
-          isInactive
-            ? undefined
-            : () => {
-                if (variant === 'primary' || variant === 'danger') {
-                  tap();
-                }
-                onPress?.();
-              }
-        }
-        disabled={isInactive}
-        hitSlop={hitSlop}
-        style={({ pressed }) => [
-          styles.base,
-          {
-            minHeight: heights[size],
-            paddingVertical: spacing[2],
-            paddingHorizontal: horizontalPadding[size],
-            backgroundColor: pressed
-              ? palette.pressed
-              : yellowTint
-                ? colors.yellowSoft
-                : tinted
-                  ? colors.accentSoft
-                  : palette.background,
-            borderColor: yellowTint ? colors.yellowInk : tinted ? colors.accent : palette.border,
-            opacity: disabled && !loading ? opacity.disabled : 1,
-          },
-        ]}
+    <Tap
+      accessibilityLabel={accessibilityLabel ?? label}
+      accessibilityState={{ disabled: off, busy }}
+      disabled={off}
+      onPress={onPress}
+      hitSlop={size === 'sm' ? 6 : 0}
+      style={[
+        styles.base,
+        {
+          minHeight: heights[size],
+          paddingHorizontal: size === 'sm' ? space.lg : space.xl,
+          borderRadius: size === 'sm' ? radius.sm + 2 : radius.md + 2,
+          backgroundColor: kind === 'soft' && onPage ? colors.card : look.fill,
+        },
+        grow ? styles.grow : null,
+        disabled ? styles.disabled : null,
+        style,
+      ]}
+    >
+      {busy ? (
+        <ActivityIndicator size="small" color={look.text} />
+      ) : icon ? (
+        <Icon name={icon} size={size === 'sm' ? 17 : 20} color={look.text} />
+      ) : null}
+      <Text
+        variant={size === 'sm' ? 'label' : 'strong'}
+        numberOfLines={1}
+        style={{ color: look.text, flexShrink: 1 }}
       >
-        {loading ? (
-          <ActivityIndicator size="small" color={labelColor} />
-        ) : icon && iconPosition === 'left' ? (
-          <View style={styles.iconLeft}>{icon}</View>
-        ) : null}
-        <Text style={[labelStyle, { color: labelColor }]} numberOfLines={2}>
-          {label}
-        </Text>
-        {!loading && icon && iconPosition === 'right' ? (
-          <View style={styles.iconRight}>{icon}</View>
-        ) : null}
-      </Pressable>
-    </Animated.View>
+        {label}
+      </Text>
+    </Tap>
   );
 }
 
 const styles = StyleSheet.create({
-  stretch: {
-    alignSelf: 'stretch',
-  },
-  hug: {
-    alignSelf: 'flex-start',
-  },
-  base: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    gap: spacing[2],
-  },
-  iconLeft: {
-    marginRight: spacing[1],
-  },
-  iconRight: {
-    marginLeft: spacing[1],
-  },
+  base: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm },
+  grow: { flex: 1 },
+  disabled: { opacity: 0.45 },
 });

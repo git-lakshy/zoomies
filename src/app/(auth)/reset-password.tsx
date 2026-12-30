@@ -1,68 +1,60 @@
-import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useLinkingURL } from 'expo-linking';
+import { useRouter } from 'expo-router';
+import { useEffect, useState } from 'react';
 
-import { Screen } from '@/components/layout/screen';
-import { Button, Input, ScreenHeader, Text } from '@/components/ui';
-import { spacing } from '@/constants/theme';
-import { updatePassword } from '@/lib/auth';
-import { firstError, validatePassword } from '@/lib/validation';
+import { AuthPage } from '@/components/auth/auth-page';
+import { useAuth } from '@/components/auth/auth-provider';
+import { PasswordForm } from '@/components/auth/password-form';
+import { Loader } from '@/components/scene/loader';
+import { Button } from '@/components/ui';
+import { openResetLink } from '@/lib/auth';
 
 export default function ResetPasswordScreen() {
-  const [password, setPassword] = useState('');
-  const [confirm, setConfirm] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState(false);
-  const [saving, setSaving] = useState(false);
+  const router = useRouter();
+  const { session } = useAuth();
+  const url = useLinkingURL();
+  const [state, setState] = useState<'opening' | 'ready' | 'expired' | 'done'>('opening');
 
-  const save = async () => {
-    const problem = firstError(validatePassword(password, confirm));
-    if (problem) {
-      setError(problem);
-      return;
-    }
-    setSaving(true);
-    setError(null);
-    try {
-      await updatePassword(password);
-      setDone(true);
-    } catch (caught) {
-      setError(
-        caught instanceof Error
-          ? caught.message
-          : 'Open the reset link again, then set a password.',
-      );
-    } finally {
-      setSaving(false);
-    }
-  };
+  useEffect(() => {
+    let live = true;
+    openResetLink(url)
+      .catch(() => false)
+      .then((ok) => {
+        if (live) setState((old) => (old === 'done' ? old : ok ? 'ready' : 'expired'));
+      });
+    return () => {
+      live = false;
+    };
+  }, [url]);
 
+  if (state === 'opening') {
+    return (
+      <AuthPage back={false} title="New password">
+        <Loader vehicle="scooter" label="Opening your link" />
+      </AuthPage>
+    );
+  }
+  if (state === 'done') {
+    return (
+      <AuthPage back={false} title="Password saved" lead="You’re logged in on this phone.">
+        <Button label="Go to rides" onPress={() => router.replace('/')} />
+      </AuthPage>
+    );
+  }
+  if (state === 'expired' && !session) {
+    return (
+      <AuthPage
+        vehicle="scooter"
+        title="That link has expired"
+        lead="Reset links work once, for a short while. Ask for a new one."
+      >
+        <Button label="Send a new link" onPress={() => router.replace('/(auth)/forgot-password')} />
+      </AuthPage>
+    );
+  }
   return (
-    <Screen scroll footer={<Button label="Set password" loading={saving} onPress={save} />}>
-      <ScreenHeader title="New password" showBack={false} />
-      <View style={styles.form}>
-        <Text variant="bodySm" color="secondary">
-          Choose a password of at least 8 characters.
-        </Text>
-        <Input label="Password" value={password} onChangeText={setPassword} secureTextEntry />
-        <Input label="Confirm" value={confirm} onChangeText={setConfirm} secureTextEntry />
-        {done ? (
-          <Text variant="bodySm" color="success">
-            Password set. You can log in.
-          </Text>
-        ) : null}
-        {error ? (
-          <Text variant="caption" color="danger">
-            {error}
-          </Text>
-        ) : null}
-      </View>
-    </Screen>
+    <AuthPage back={false} title="Pick a new password">
+      <PasswordForm onDone={() => setState('done')} />
+    </AuthPage>
   );
 }
-
-const styles = StyleSheet.create({
-  form: {
-    gap: spacing[4],
-    marginTop: spacing[4],
-  },
-});

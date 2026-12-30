@@ -49,15 +49,18 @@ check(
     migrationSql.includes(`extensions.similarity(word, other) >= ${PLACE_RULES.minScore}`) &&
     PLACE_RULES.skip.every((word) => migrationSql.includes(`'${word}'`)),
 );
-const licenceFiles = [['Plus Jakarta Sans', 'plus-jakarta-sans-OFL.txt']];
+const licenceFiles = [['Anek Latin', 'anek-latin-OFL.txt']];
 for (const [name, file] of licenceFiles) {
   const text = fs.readFileSync(new URL(`../assets/licenses/${file}`, import.meta.url), 'utf8');
   const bundled = FONT_LICENSES.find((license) => license.name === name);
-  check(`${name} ships its OFL text`, bundled?.text === text && text.includes('SIL OPEN FONT LICENSE'));
+  check(
+    `${name} ships its OFL text`,
+    bundled?.text === text && text.includes('SIL OPEN FONT LICENSE'),
+  );
 }
 check(
-  'Plus Jakarta Sans names its authors',
-  FONT_LICENSES.some((license) => license.text.includes('Plus Jakarta Sans Project Authors')),
+  'Anek Latin names its authors',
+  FONT_LICENSES.some((license) => license.text.includes('Anek Project Authors')),
 );
 
 function check(name, condition, detail = '') {
@@ -294,7 +297,9 @@ try {
   blockedFn = error instanceof Error ? error.message : String(error);
   await blockedView.query('rollback to savepoint blocked_fn');
 }
-const viewer = await blockedView.query('select public.viewer_blocked($1) as blocked', [ids.outsider]);
+const viewer = await blockedView.query('select public.viewer_blocked($1) as blocked', [
+  ids.outsider,
+]);
 const browse = await blockedView.query(
   `select count(*)::int as n from public.browse_listings('HOT', 'ALL', 'airport') row
    where row->>'id' = $1`,
@@ -303,7 +308,11 @@ const browse = await blockedView.query(
 await finish(blockedView, false);
 check('a block hides that student listings', hiddenListing.rows[0].n === 0);
 check('a block hides that student card', hiddenCard.rows[0].n === 0 && visibleCard.rows[0].n === 1);
-check('users_blocked is not granted to authenticated', /permission denied/i.test(blockedFn), blockedFn);
+check(
+  'users_blocked is not granted to authenticated',
+  /permission denied/i.test(blockedFn),
+  blockedFn,
+);
 check('viewer_blocked uses the signed-in user', viewer.rows[0].blocked === true);
 check('browse hides a blocked airport post', browse.rows[0].n === 0);
 
@@ -490,9 +499,10 @@ check(
 await finish(page, false);
 
 const hotListing = await publish(ids.riderA, 'Hot older');
-await admin(`update public.travel_listings set created_at = now() - interval '1 hour' where id = $1`, [
-  hotListing,
-]);
+await admin(
+  `update public.travel_listings set created_at = now() - interval '1 hour' where id = $1`,
+  [hotListing],
+);
 const marker = await withUser(ids.riderB);
 await marker.query(`insert into public.listing_interest (listing_id, user_id) values ($1, $2)`, [
   hotListing,
@@ -524,7 +534,11 @@ check(
   ignoredCursor.rows[0]?.id === hotId,
   ignoredCursor.rows[0]?.id,
 );
-check('the hot cursor walks score order', nextHot.rows[0]?.id && nextHot.rows[0].id !== hotId, nextHot.rows[0]?.id);
+check(
+  'the hot cursor walks score order',
+  nextHot.rows[0]?.id && nextHot.rows[0].id !== hotId,
+  nextHot.rows[0]?.id,
+);
 
 const placeCases = [
   ['dsce', 'dsce'],
@@ -619,7 +633,8 @@ const storedPlace = await admin(
 );
 check(
   'a listing stores the resolved places',
-  storedPlace.rows[0]?.origin_place === 'dsce' && storedPlace.rows[0]?.destination_place === 'airport',
+  storedPlace.rows[0]?.origin_place === 'dsce' &&
+    storedPlace.rows[0]?.destination_place === 'airport',
   JSON.stringify(storedPlace.rows[0]),
 );
 const foldedRide = await publish(ids.riderA, 'Kempegowda Airport T1');
@@ -746,11 +761,7 @@ const looseLabels = [
 const looseIds = [];
 for (const [label, query] of looseLabels) {
   const unresolved = await admin(`select public.resolve_place($1) as id`, [label]);
-  check(
-    `${label} does not resolve`,
-    unresolved.rows[0].id == null,
-    String(unresolved.rows[0].id),
-  );
+  check(`${label} does not resolve`, unresolved.rows[0].id == null, String(unresolved.rows[0].id));
   looseIds.push([query, await publishRoute(ids.riderA, 'Jayanagar 4th Block', label)]);
 }
 const browser = await withUser(ids.riderB);
@@ -765,7 +776,11 @@ for (const [query, id] of looseIds) {
     foundIds.push(...page.rows.map((row) => row.id));
     if (page.rows.length < 50) break;
   }
-  check(`${query} still finds an unresolved label`, foundIds.includes(id), `${foundIds.length} rows`);
+  check(
+    `${query} still finds an unresolved label`,
+    foundIds.includes(id),
+    `${foundIds.length} rows`,
+  );
 }
 
 async function searchIds(client, destination, offset) {
@@ -824,7 +839,8 @@ for (let offset = 0; offset <= 500; offset += 50) {
 }
 check(
   'DSCE hostel gate finds the hostel only',
-  hostelRows.some((row) => row.id === hostelRide) && !hostelRows.some((row) => row.id === campusRide),
+  hostelRows.some((row) => row.id === hostelRide) &&
+    !hostelRows.some((row) => row.id === campusRide),
   hostelRows.map((row) => row.id).join(','),
 );
 const pickupRows = [];
@@ -965,6 +981,141 @@ try {
   if (extProbeOpen) await extProbe.end();
   await admin(`drop database if exists ${extProbeName} with (force)`);
 }
+
+// Reactions and push alerts (migration 0002).
+async function refused(client, sql, params) {
+  await client.query('savepoint attempt');
+  try {
+    await client.query(sql, params);
+    await client.query('release savepoint attempt');
+    return '';
+  } catch (error) {
+    await client.query('rollback to savepoint attempt');
+    return error instanceof Error ? error.message : String(error);
+  }
+}
+
+const reactListing = await publish(ids.host, 'Reaction ride', 2);
+const reactAsker = await withUser(ids.riderA);
+const reactAsk = await reactAsker.query(
+  `select public.request_to_join($1::uuid, 1::smallint, 'Hi') as id`,
+  [reactListing],
+);
+await finish(reactAsker, true);
+const reactHost = await withUser(ids.host);
+await reactHost.query('select public.respond_to_request($1, true)', [reactAsk.rows[0].id]);
+await finish(reactHost, true);
+const reactChat = (
+  await admin(`select id from public.conversations where listing_id = $1 and kind = 'RIDE'`, [
+    reactListing,
+  ])
+).rows[0].id;
+const reactSpeaker = await withUser(ids.riderA);
+const reactMessage = (
+  await reactSpeaker.query(
+    `insert into public.messages (conversation_id, sender_id, body)
+     values ($1, $2, 'At the gate') returning id`,
+    [reactChat, ids.riderA],
+  )
+).rows[0].id;
+await finish(reactSpeaker, true);
+
+const addReaction = `insert into public.message_reactions (message_id, conversation_id, user_id, emoji)
+  values ($1, $2, $3, $4) on conflict do nothing`;
+const reactor = await withUser(ids.host);
+await reactor.query(addReaction, [reactMessage, reactChat, ids.host, '👍']);
+const reactAgain = await reactor.query(addReaction, [reactMessage, reactChat, ids.host, '👍']);
+const reactAsOther = await refused(reactor, addReaction, [
+  reactMessage,
+  reactChat,
+  ids.riderA,
+  '👍',
+]);
+const reactWrongChat = await refused(reactor, addReaction, [
+  reactMessage,
+  conversationId,
+  ids.host,
+  '✅',
+]);
+await finish(reactor, true);
+check('the same reaction twice stays one', reactAgain.rowCount === 0);
+check('nobody can react as someone else', /row-level security/i.test(reactAsOther), reactAsOther);
+check(
+  'a reaction has to match its chat',
+  /row-level security/i.test(reactWrongChat),
+  reactWrongChat,
+);
+
+const reactReader = await withUser(ids.riderA);
+const reactSeen = await reactReader.query(
+  'select emoji from public.message_reactions where conversation_id = $1',
+  [reactChat],
+);
+const reactStolen = await reactReader.query(
+  'delete from public.message_reactions where user_id = $1',
+  [ids.host],
+);
+await finish(reactReader, false);
+check('people in the chat see reactions', reactSeen.rows[0]?.emoji === '👍');
+check('only the owner removes a reaction', reactStolen.rowCount === 0);
+
+const reactOutsider = await withUser(ids.riderB);
+const reactLeak = await reactOutsider.query(
+  'select 1 from public.message_reactions where conversation_id = $1',
+  [reactChat],
+);
+const reactIntrude = await refused(reactOutsider, addReaction, [
+  reactMessage,
+  reactChat,
+  ids.riderB,
+  '👍',
+]);
+await finish(reactOutsider, false);
+check(
+  'reactions are private to the chat',
+  reactLeak.rowCount === 0 && /row-level security/i.test(reactIntrude),
+  reactIntrude,
+);
+
+const phone = 'ExponentPushToken[zoomies-db-test]';
+for (const owner of [ids.riderA, ids.host]) {
+  const client = await withUser(owner);
+  await client.query('select public.save_push_token($1)', [phone]);
+  await finish(client, true);
+}
+const phoneOwner = await admin('select user_id from public.push_tokens where token = $1', [phone]);
+check(
+  'a phone follows the last student who signed in on it',
+  phoneOwner.rows.length === 1 && phoneOwner.rows[0].user_id === ids.host,
+);
+const phoneReader = await withUser(ids.host);
+const phoneLeak = await refused(phoneReader, 'select * from public.push_tokens', []);
+const phoneJunk = await refused(phoneReader, 'select public.save_push_token($1)', ['not a token']);
+await finish(phoneReader, false);
+check('the app cannot read phone addresses', /permission denied/i.test(phoneLeak), phoneLeak);
+check('only Expo addresses are kept', /check constraint/i.test(phoneJunk), phoneJunk);
+
+// Rolled back, so the queued request never leaves this machine.
+const pusher = new pg.Client({ connectionString: url });
+await pusher.connect();
+await pusher.query('begin');
+const queued = `select count(*)::int as n from net.http_request_queue where url like 'https://exp.host/%'`;
+const queuedBefore = (await pusher.query(queued)).rows[0].n;
+const notify = `insert into public.notifications (user_id, type, title, body) values ($1, 'NEW_MESSAGE', 'New message', 'Hi')`;
+await pusher.query(notify, [ids.host]);
+const queuedForPhone = (await pusher.query(queued)).rows[0].n - queuedBefore;
+await pusher.query(notify, [ids.riderB]);
+const queuedInAll = (await pusher.query(queued)).rows[0].n - queuedBefore;
+await pusher.query('rollback');
+await pusher.end();
+check('an alert is pushed to a student with a phone', queuedForPhone === 1, String(queuedForPhone));
+check('nothing is pushed without a phone', queuedInAll === 1, String(queuedInAll));
+
+const phoneLeaver = await withUser(ids.host);
+await phoneLeaver.query('select public.drop_push_token($1)', [phone]);
+await finish(phoneLeaver, true);
+const phoneGone = await admin('select 1 from public.push_tokens where token = $1', [phone]);
+check('signing out forgets the phone', phoneGone.rowCount === 0);
 
 if (failures.length > 0) {
   console.error(failures.map((item) => `FAIL ${item}`).join('\n'));

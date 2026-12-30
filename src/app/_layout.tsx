@@ -1,11 +1,11 @@
 import {
-  PlusJakartaSans_400Regular,
-  PlusJakartaSans_500Medium,
-  PlusJakartaSans_600SemiBold,
-  PlusJakartaSans_700Bold,
-  PlusJakartaSans_800ExtraBold,
+  AnekLatin_400Regular,
+  AnekLatin_500Medium,
+  AnekLatin_600SemiBold,
+  AnekLatin_700Bold,
+  AnekLatin_800ExtraBold,
   useFonts,
-} from '@expo-google-fonts/plus-jakarta-sans';
+} from '@expo-google-fonts/anek-latin';
 import { Stack } from 'expo-router';
 import { hideAsync, preventAutoHideAsync } from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -13,60 +13,53 @@ import * as SystemUI from 'expo-system-ui';
 import { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { AlertsProvider } from '@/components/alerts/alerts-provider';
 import { AuthProvider } from '@/components/auth/auth-provider';
 import { colors } from '@/constants/theme';
 
-preventAutoHideAsync().catch(() => {
-  // Splash screen may already be hidden during fast refresh — safe to ignore.
-});
+preventAutoHideAsync().catch(() => undefined);
+
+const rise = { animation: 'slide_from_bottom' } as const;
 
 export default function RootLayout() {
-  const [fontsLoaded, fontError] = useFonts({
-    PlusJakartaSans_400Regular,
-    PlusJakartaSans_500Medium,
-    PlusJakartaSans_600SemiBold,
-    PlusJakartaSans_700Bold,
-    PlusJakartaSans_800ExtraBold,
+  const [ready, failed] = useFonts({
+    AnekLatin_400Regular,
+    AnekLatin_500Medium,
+    AnekLatin_600SemiBold,
+    AnekLatin_700Bold,
+    AnekLatin_800ExtraBold,
   });
 
   useEffect(() => {
-    if (fontsLoaded || fontError) {
-      hideAsync().catch(() => {});
-    }
-  }, [fontsLoaded, fontError]);
-
-  useEffect(() => {
-    // Paints the native root view so there is never a white flash behind screens.
-    SystemUI.setBackgroundColorAsync(colors.background).catch(() => {});
+    // The native view behind the screens, so nothing flashes white between them.
+    SystemUI.setBackgroundColorAsync(colors.page).catch(() => undefined);
   }, []);
+  useEffect(() => {
+    if (ready || failed) hideAsync().catch(() => undefined);
+  }, [ready, failed]);
 
-  if (!fontsLoaded && !fontError) {
-    return null;
-  }
+  if (!ready && !failed) return null;
 
   return (
     <SafeAreaProvider>
       <AuthProvider>
-        <StatusBar style="dark" />
-        <Stack
-          screenOptions={{
-            headerShown: false,
-            contentStyle: { backgroundColor: colors.background },
-          }}
-        >
-          <Stack.Screen name="(auth)" />
-          <Stack.Screen name="(tabs)" />
-          <Stack.Screen name="find-ride" />
-          <Stack.Screen name="search-results" />
-          <Stack.Screen name="offer-ride" />
-          <Stack.Screen name="looking-for-ride" />
-          <Stack.Screen name="listing/[id]" />
-          <Stack.Screen name="notifications" />
-          <Stack.Screen
-            name="(dev)/ui-kit"
-            options={{ presentation: 'modal', animation: 'slide_from_bottom' }}
-          />
-        </Stack>
+        <AlertsProvider>
+          <StatusBar style="dark" />
+          <Stack
+            screenOptions={{
+              headerShown: false,
+              animation: 'slide_from_right',
+              contentStyle: { backgroundColor: colors.page },
+            }}
+          >
+            <Stack.Screen name="index" options={{ animation: 'none' }} />
+            <Stack.Screen name="(auth)" options={{ animation: 'fade' }} />
+            <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
+            <Stack.Screen name="find-ride" options={rise} />
+            <Stack.Screen name="offer-ride" options={rise} />
+            <Stack.Screen name="looking-for-ride" options={rise} />
+          </Stack>
+        </AlertsProvider>
       </AuthProvider>
     </SafeAreaProvider>
   );

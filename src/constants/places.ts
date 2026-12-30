@@ -86,6 +86,46 @@ export const PLACES: CampusPlace[] = [
   },
 ];
 
+/** One tap from Home. The last few are plain names, not stops the database knows. */
+export const QUICK_PLACES = [
+  { name: 'Kempegowda International Airport', short: 'Airport', icon: 'airplane' },
+  { name: 'Majestic', short: 'Majestic', icon: 'bus' },
+  { name: 'Yeshwantpur', short: 'Yeshwantpur', icon: 'train' },
+  { name: 'Electronic City', short: 'Electronic City', icon: 'business' },
+  { name: 'Banashankari', short: 'Banashankari', icon: 'subway' },
+  { name: 'Mysuru', short: 'Mysuru', icon: 'home' },
+] as const;
+
+/** How a stop is drawn and described in the picker. */
+export const PLACE_LOOK: Record<
+  string,
+  { icon: 'school' | 'bed' | 'airplane' | 'bus' | 'train' | 'subway'; detail: string }
+> = {
+  dsce: { icon: 'school', detail: 'Main campus' },
+  hostel: { icon: 'bed', detail: 'Campus hostel' },
+  airport: { icon: 'airplane', detail: 'Terminals 1 and 2' },
+  majestic: { icon: 'bus', detail: 'City station and bus stand' },
+  yeshwantpur: { icon: 'train', detail: 'Railway junction' },
+  'kr-puram': { icon: 'train', detail: 'Railway station' },
+  kumaraswamy: { icon: 'subway', detail: 'Metro near campus' },
+  banashankari: { icon: 'subway', detail: 'Metro and bus stand' },
+};
+
+/** The airport's full name takes two lines on a card. Full names stay on the ride itself. */
+export function shortPlace(name: string): string {
+  return name === 'Kempegowda International Airport' ? 'Kempegowda Airport' : name;
+}
+
+/** Common destinations the database has no stop for. They are matched by name. */
+export const MORE_PLACES = [
+  'Electronic City',
+  'Whitefield',
+  'Koramangala',
+  'Indiranagar',
+  'Mysuru',
+  'Tumakuru',
+];
+
 const skip = new Set<string>(PLACE_RULES.skip);
 
 export function foldPlace(value: string): string {
@@ -155,7 +195,8 @@ export function resolvePlace(query: string): string | null {
       if (!phrase.includes(' ')) continue;
       if (!haystack.includes(` ${phrase} `)) continue;
       const longer = !contained || phrase.length > contained.length;
-      const sameLength = contained != null && phrase.length === contained.length && place.id < contained.id;
+      const sameLength =
+        contained != null && phrase.length === contained.length && place.id < contained.id;
       if (longer || sameLength) contained = { id: place.id, length: phrase.length };
     }
   }

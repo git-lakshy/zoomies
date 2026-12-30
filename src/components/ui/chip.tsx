@@ -1,65 +1,80 @@
-import { Ionicons } from '@expo/vector-icons';
-import { Pressable, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
+import type { ReactNode } from 'react';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
-import { colors, layout, radius, spacing } from '@/constants/theme';
-import type { IconName } from '@/types/ui';
+import { colors, layout, radius, space } from '@/constants/theme';
 
+import { Icon, type IconName } from './icon';
+import { Tap } from './tap';
 import { Text } from './text';
-
-export interface ChipProps {
-  label: string;
-  selected?: boolean;
-  onPress?: () => void;
-  icon?: IconName;
-  disabled?: boolean;
-  style?: StyleProp<ViewStyle>;
-}
 
 export function Chip({
   label,
   selected = false,
   onPress,
   icon,
-  disabled = false,
-  style,
-}: ChipProps) {
-  const foreground = selected ? colors.text : colors.textSecondary;
-
+  quiet = false,
+}: {
+  label: string;
+  selected?: boolean;
+  onPress?: () => void;
+  icon?: IconName;
+  /** For chips that sit on a white card instead of the page. */
+  quiet?: boolean;
+}) {
+  const ink = selected ? colors.white : colors.ink;
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ selected, disabled }}
+    <Tap
       accessibilityLabel={label}
-      onPress={disabled ? undefined : onPress}
-      disabled={disabled}
-      style={({ pressed }) => [
-        styles.base,
-        {
-          backgroundColor: selected ? colors.yellow : colors.transparent,
-          borderColor: selected ? colors.yellowPressed : colors.border,
-          opacity: disabled ? 0.45 : pressed ? 0.75 : 1,
-        },
-        style,
+      accessibilityState={{ selected }}
+      onPress={onPress}
+      hitSlop={{ top: 4, bottom: 4 }}
+      style={[
+        styles.chip,
+        { backgroundColor: selected ? colors.ink : quiet ? colors.well : colors.card },
       ]}
     >
-      {icon ? <Ionicons name={icon} size={15} color={foreground} style={styles.icon} /> : null}
-      <Text variant="label" style={{ color: foreground }}>
+      {icon ? <Icon name={icon} size={17} color={ink} /> : null}
+      <Text variant="label" numberOfLines={1} style={{ color: ink }}>
         {label}
       </Text>
-    </Pressable>
+    </Tap>
   );
 }
 
+/** One line of chips that scrolls sideways, edge to edge. */
+export function ChipRow({
+  children,
+  inset = layout.gutter,
+}: {
+  children: ReactNode;
+  inset?: number;
+}) {
+  return (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled"
+      style={{ marginHorizontal: -inset, flexGrow: 0 }}
+      contentContainerStyle={[styles.row, { paddingHorizontal: inset }]}
+    >
+      {children}
+    </ScrollView>
+  );
+}
+
+export function ChipWrap({ children }: { children: ReactNode }) {
+  return <View style={styles.wrap}>{children}</View>;
+}
+
 const styles = StyleSheet.create({
-  base: {
+  chip: {
+    minHeight: 40,
+    paddingHorizontal: 14,
+    borderRadius: radius.full,
     flexDirection: 'row',
     alignItems: 'center',
-    minHeight: layout.minTouchTarget,
-    paddingHorizontal: spacing[3],
-    borderRadius: radius.full,
-    borderWidth: 1,
+    gap: 6,
   },
-  icon: {
-    marginRight: spacing[1],
-  },
+  row: { gap: space.sm },
+  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
 });

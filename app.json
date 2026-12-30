@@ -1,13 +1,13 @@
 {
   "expo": {
-    "name": "zoomies",
+    "name": "Zoomies",
     "slug": "zoomies",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "zoomies",
     "userInterfaceStyle": "light",
-    "backgroundColor": "#F5F7FB",
+    "backgroundColor": "#F1F2F5",
     "ios": {
       "bundleIdentifier": "com.zoomies.app",
       "supportsTablet": false
@@ -15,9 +15,10 @@
     "android": {
       "package": "com.zoomies.app",
       "adaptiveIcon": {
-        "backgroundColor": "#F5F7FB",
+        "backgroundColor": "#FFC727",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
-        "monochromeImage": "./assets/images/android-icon-monochrome.png"
+        "monochromeImage": "./assets/images/android-icon-monochrome.png",
+        "backgroundImage": "./assets/images/android-icon-background.png"
       },
       "predictiveBackGestureEnabled": false
     },
@@ -26,9 +27,17 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#F5F7FB",
+          "backgroundColor": "#FFC727",
           "image": "./assets/images/splash-icon.png",
-          "imageWidth": 96
+          "imageWidth": 150
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/images/notification-icon.png",
+          "color": "#FFC727",
+          "defaultChannel": "rides"
         }
       ]
     ],
@@ -46,6 +55,9 @@
         "projectId": "1c95265e-2af2-4197-901f-e713a76c342b"
       }
     },
-    "owner": "frieren19"
+    "owner": "frieren19",
+    "web": {
+      "favicon": "./assets/images/favicon.png"
+    }
   }
 }

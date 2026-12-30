@@ -31,13 +31,13 @@ describe('offer validation', () => {
 
   it('rejects the same place twice', () => {
     expect(validateOffer(offer({ destination: 'dsce main gate' }), now).destination).toMatch(
-      /different/i,
+      /same place/i,
     );
   });
 
   it('rejects a departure that already passed', () => {
     expect(validateOffer(offer({ date: '2026-11-29', time: '08:00' }), now).when).toMatch(
-      /passed/i,
+      /already gone/i,
     );
   });
 

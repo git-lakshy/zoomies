@@ -1,18 +1,12 @@
-/**
- * Product-level constants that are safe to ship in the client bundle.
- * Anything secret (Supabase keys, Maps keys) belongs in `.env.local`, never here.
- */
+/** Names and addresses that are safe to ship in the app. Keys belong in `.env.local`. */
 
 export const APP = {
-  name: 'zoomies',
-  tagline: 'Your journey, your people.',
-  description: 'Find your people. Share your ride. Make every journey better.',
-  /** Launch community. Colleges live in the database; this is display copy only. */
-  launchCollege: {
+  name: 'Zoomies',
+  /** Colleges live in the database. This is the wording for the first one. */
+  college: {
     name: 'Dayananda Sagar College of Engineering',
-    shortName: 'DSCE',
-    city: 'Bengaluru',
-    emailDomain: 'dsce.edu.in',
+    short: 'DSCE',
+    domain: 'dsce.edu.in',
   },
 } as const;
 
